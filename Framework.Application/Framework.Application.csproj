@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net9.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>disable</Nullable>
+		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+		<PackageId>FrameworkApplicationLibrary</PackageId>
+		<Version>1.0.0</Version>
+		<Authors>Akoo.Kurdnejad</Authors>
+		<Company>MyCompany</Company>
+		<Description>این پکیج شامل ابسترکشن های لایه بیزینس است</Description>
+	</PropertyGroup>
+
+</Project>
