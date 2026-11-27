@@ -5,6 +5,9 @@ namespace Framework.Domain.Entities
     public abstract class AggregateRoot<TId> : Entity<TId>, IAggregateRoot where TId : notnull
     {
         private readonly List<IDomainEvent> _domainEvents = [];
+        private long _sequenceNumber;
+
+        public long SequenceNumber => _sequenceNumber;
 
         protected AggregateRoot()
         {
@@ -17,10 +20,21 @@ namespace Framework.Domain.Entities
         IReadOnlyCollection<IDomainEvent> IAggregateRoot.DomainEvents =>
             _domainEvents.AsReadOnly();
 
-        protected void RaiseDomainEvent(IDomainEvent domainEvent)
+        protected void SetSequenceNumber(long sequenceNumber)
+        {
+            if (sequenceNumber < 0)
+                throw new ArgumentOutOfRangeException(nameof(sequenceNumber));
+
+            _sequenceNumber = sequenceNumber;
+        }
+
+        protected void RaiseDomainEvent(DomainEvent domainEvent)
         {
             ArgumentNullException.ThrowIfNull(domainEvent);
-            _domainEvents.Add(domainEvent);
+
+            _sequenceNumber++;
+            var sequencedEvent = domainEvent with { SequenceNumber = _sequenceNumber };
+            _domainEvents.Add(sequencedEvent);
         }
 
         void IAggregateRoot.ClearDomainEvents()
@@ -28,23 +42,4 @@ namespace Framework.Domain.Entities
             _domainEvents.Clear();
         }
     }
-
-    //public class AggregateRoot<T> : Entity<T>, IAggregateRoot
-    //{
-    //    private List<DomainEvent> _uncommittedDomainEvents;
-    //    protected AggregateRoot()
-    //    {
-    //        this._uncommittedDomainEvents = new List<DomainEvent>();
-    //    }
-
-    //    public IReadOnlyList<DomainEvent> GetUncommittedDomainEvents()
-    //        => _uncommittedDomainEvents.AsReadOnly();
-
-    //    public void RaiseDomainEvents(DomainEvent domainEvent)
-    //        => _uncommittedDomainEvents.Add(domainEvent);
-
-    //    public void ClearDomainEvents()
-    //        => _uncommittedDomainEvents.Clear();
-
-    //}
 }
