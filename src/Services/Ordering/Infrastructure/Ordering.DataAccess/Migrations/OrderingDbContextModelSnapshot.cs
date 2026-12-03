@@ -124,11 +124,14 @@ namespace Ordering.DataAccess.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("Status");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("Version");
+
                     b.HasKey("Id");
 
                     b.ToTable("Orders", "Ordering");
-
-                    b.HasAnnotation("OrderStateRestoration", true);
                 });
 
             modelBuilder.Entity("Ordering.Domain.Models.Orders.Entities.OrderItem", b =>

@@ -61,7 +61,14 @@ namespace Ordering.Domain.Models.Orders.Entities
         /// </summary>
         public IReadOnlyCollection<OrderItem> Items => _items.AsReadOnly();
         private readonly List<OrderItem> _items = new();
-        private OrderState _state = new PendingOrderState();
+
+        /// <summary>
+        /// نسخه Aggregate برای Optimistic concurrency (Concurrency token در EF).
+        /// </summary>
+        public long Version { get; private set; }
+
+        private OrderState? _state;
+        private OrderState State => _state ??= OrderState.From(Status);
 
         #region Behavior
         public static Order Create(CustomerId customerId,
@@ -115,7 +122,7 @@ namespace Ordering.Domain.Models.Orders.Entities
         {
             ArgumentNullException.ThrowIfNull(itemInput);
             // The current state decides whether the order may be modified; only Pending calls back into AddItemCore.
-            _state.AddItem(this, itemInput);
+            State.AddItem(this, itemInput);
         }
 
         internal void AddItemCore(OrderItemInput itemInput)
@@ -148,7 +155,7 @@ namespace Ordering.Domain.Models.Orders.Entities
         public void Confirm()
         {
             var previousStatus = Status;
-            _state.Confirm(this);
+            State.Confirm(this);
             if (Status != previousStatus && Status == OrderStatus.Confirmed)
                 RaiseDomainEvent(new OrderConfirmedDomainEvent(Id, CustomerId));
         }
@@ -156,7 +163,7 @@ namespace Ordering.Domain.Models.Orders.Entities
         public void Cancel(string? reason = null)
         {
             var previousStatus = Status;
-            this._state.Cancel(this, reason);
+            State.Cancel(this, reason);
             if (Status != previousStatus && Status == OrderStatus.Cancelled)
                 RaiseDomainEvent(new OrderCancelledDomainEvent(Id, CustomerId, reason));
         }
@@ -164,7 +171,7 @@ namespace Ordering.Domain.Models.Orders.Entities
         public void Reject(string? reason = null)
         {
             var previousStatus = Status;
-            _state.Reject(this, reason);
+            State.Reject(this, reason);
             if (Status != previousStatus && Status == OrderStatus.Rejected)
                 RaiseDomainEvent(new OrderRejectedDomainEvent(Id, CustomerId, reason));
         }
@@ -186,20 +193,6 @@ namespace Ordering.Domain.Models.Orders.Entities
             return itemList
                 .Select(item => item.TotalPrice)
                 .Aggregate((total, next) => total.Add(next));
-        }
-
-        public void RestoreState(OrderStatus status)
-        {
-            _state = status switch
-            {
-                OrderStatus.Pending => new PendingOrderState(),
-                OrderStatus.Confirmed => new ConfirmedOrderState(),
-                OrderStatus.Shipped => new ShippedOrderState(),
-                OrderStatus.Completed => new CompletedOrderState(),
-                OrderStatus.Cancelled => new CancelledOrderState(),
-                OrderStatus.Rejected => new RejectedOrderState(),
-                _ => throw new DomainException($"Unsupported order status '{status}'.")
-            };
         }
         #endregion Behavior
 

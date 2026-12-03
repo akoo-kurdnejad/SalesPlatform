@@ -1,5 +1,6 @@
 using Ordering.Domain.Models.Orders.Creation;
 using Ordering.Domain.Models.Orders.Entities;
+using Ordering.Domain.Models.Orders.Enums;
 using Ordering.Domain.Models.Orders.ValueObjects;
 
 namespace Ordering.Domain.Tests.TestData;
@@ -29,4 +30,15 @@ internal static class OrderMother
             billingAddress: null,
             items.Length == 0 ? [Item()] : items,
             Now);
+
+    /// <summary>
+    /// Builds an Order the way EF Core materializes one: private parameterless constructor, then mapped
+    /// properties set through their private setters. Nothing else (no repository, no state restoration) runs.
+    /// </summary>
+    public static Order Materialized(OrderStatus status)
+    {
+        var order = (Order)Activator.CreateInstance(typeof(Order), nonPublic: true)!;
+        typeof(Order).GetProperty(nameof(Order.Status))!.SetValue(order, status);
+        return order;
+    }
 }

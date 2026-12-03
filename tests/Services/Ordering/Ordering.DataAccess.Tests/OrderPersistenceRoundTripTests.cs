@@ -22,7 +22,7 @@ public class OrderPersistenceRoundTripTests
     private OrderingDbContext NewContext() =>
         new(new DbContextOptionsBuilder<OrderingDbContext>()
             .UseInMemoryDatabase(_databaseName)
-            .AddInterceptors(new OutboxDomainEventInterceptor())
+            .AddInterceptors(new OutboxDomainEventInterceptor(), new AggregateVersionInterceptor())
             .Options);
 
     private static OrderItemInput Item(decimal price = 10m, int quantity = 1) =>

@@ -9,12 +9,9 @@ public sealed class OrderRepository(OrderingDbContext context) : IOrderRepositor
 {
     public async Task<Order?> GetByIdAsync(OrderId id, CancellationToken cancellationToken = default)
     {
-        var order = await context.Orders
+        return await context.Orders
                 .Include(c => c.Items)
                 .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
-
-        order?.RestoreState(order.Status);
-        return order;
     }
 
     public async Task AddAsync(Order order, CancellationToken cancellationToken = default)

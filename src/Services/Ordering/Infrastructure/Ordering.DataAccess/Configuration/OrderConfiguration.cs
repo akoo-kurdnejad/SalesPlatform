@@ -24,11 +24,18 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
                .HasConversion(id => id.Value, value => new CustomerId(value))
                .IsRequired();
 
-        // Status با private setter ذخیره می‌شود؛ _state بعد از بارگذاری توسط OrderRepository از روی آن بازسازی می‌شود (RestoreState)
+        // Status با private setter ذخیره می‌شود و منبع حقیقت وضعیت است؛ شیء State داخل Order از روی آن Lazy ساخته می‌شود (Map نمی‌شود).
         builder.Property(o => o.Status)
                .HasColumnName("Status")
                .HasConversion<string>()
                .HasMaxLength(32)
+               .IsRequired();
+
+        // Optimistic concurrency: در WHERE هر UPDATE/DELETE می‌آید. مقدار را AggregateVersionInterceptor افزایش می‌دهد،
+        // حتی وقتی فقط یک OrderItem یا Owned type تغییر کرده باشد.
+        builder.Property(o => o.Version)
+               .HasColumnName("Version")
+               .IsConcurrencyToken()
                .IsRequired();
 
         // Money به صورت ComplexProperty / Owned
@@ -75,8 +82,5 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Navigation(o => o.Items)
                .UsePropertyAccessMode(PropertyAccessMode.Field)
                .HasField("_items");
-
-        // بازسازی _state بعد از Materialize شدن Order از دیتابیس
-        builder.HasAnnotation("OrderStateRestoration", true);
     }
 }

@@ -160,14 +160,110 @@ public class OrderTests
     }
 
     [Fact]
-    public void RestoreState_continues_lifecycle_from_persisted_status()
+    public void New_order_starts_at_version_zero_until_persisted()
     {
         var order = OrderMother.PendingOrder();
-        order.Confirm();
-        order.RestoreState(order.Status);   // what the repository does after loading
 
+        Assert.Equal(0, order.Version);
+    }
+}
+
+/// <summary>
+/// The state object is derived lazily from the persisted <see cref="OrderStatus"/>, so an order loaded by any path
+/// (repository, query, NoTracking) behaves according to its status without anyone restoring it.
+/// </summary>
+public class MaterializedOrderStateTests
+{
+    public enum Operation { AddItem, Confirm, Cancel, Reject }
+
+    public static TheoryData<OrderStatus, Operation, OrderStatus?> Transitions => new()
+    {
+        // status            operation             resulting status (null = not allowed)
+        { OrderStatus.Pending,   Operation.AddItem, OrderStatus.Pending },
+        { OrderStatus.Pending,   Operation.Confirm, OrderStatus.Confirmed },
+        { OrderStatus.Pending,   Operation.Cancel,  OrderStatus.Cancelled },
+        { OrderStatus.Pending,   Operation.Reject,  OrderStatus.Rejected },
+
+        { OrderStatus.Confirmed, Operation.AddItem, null },
+        { OrderStatus.Confirmed, Operation.Confirm, null },
+        { OrderStatus.Confirmed, Operation.Cancel,  OrderStatus.Cancelled },
+        { OrderStatus.Confirmed, Operation.Reject,  null },
+
+        { OrderStatus.Shipped,   Operation.AddItem, null },
+        { OrderStatus.Shipped,   Operation.Confirm, null },
+        { OrderStatus.Shipped,   Operation.Cancel,  null },
+        { OrderStatus.Shipped,   Operation.Reject,  null },
+
+        { OrderStatus.Completed, Operation.AddItem, null },
+        { OrderStatus.Completed, Operation.Confirm, null },
+        { OrderStatus.Completed, Operation.Cancel,  null },
+        { OrderStatus.Completed, Operation.Reject,  null },
+
+        { OrderStatus.Cancelled, Operation.AddItem, null },
+        { OrderStatus.Cancelled, Operation.Confirm, null },
+        { OrderStatus.Cancelled, Operation.Cancel,  null },
+        { OrderStatus.Cancelled, Operation.Reject,  null },
+
+        { OrderStatus.Rejected,  Operation.AddItem, null },
+        { OrderStatus.Rejected,  Operation.Confirm, null },
+        { OrderStatus.Rejected,  Operation.Cancel,  null },
+        { OrderStatus.Rejected,  Operation.Reject,  null },
+    };
+
+    [Theory]
+    [MemberData(nameof(Transitions))]
+    public void Loaded_order_behaves_according_to_its_persisted_status(OrderStatus persisted, Operation operation, OrderStatus? expected)
+    {
+        var order = OrderMother.Materialized(persisted);
+
+        void Act()
+        {
+            switch (operation)
+            {
+                case Operation.AddItem: order.AddItem(OrderMother.Item()); break;
+                case Operation.Confirm: order.Confirm(); break;
+                case Operation.Cancel: order.Cancel("test"); break;
+                case Operation.Reject: order.Reject("test"); break;
+            }
+        }
+
+        if (expected is null)
+        {
+            Assert.Throws<OrderingDomainException>(Act);
+            Assert.Equal(persisted, order.Status);
+        }
+        else
+        {
+            Act();
+            Assert.Equal(expected, order.Status);
+        }
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.StockReserved)]
+    [InlineData(OrderStatus.AwaitingPayment)]
+    [InlineData(OrderStatus.PaymentSuccess)]
+    [InlineData(OrderStatus.PaymentFailed)]
+    [InlineData(OrderStatus.StockFailed)]
+    public void Saga_statuses_without_a_state_load_fine_but_reject_behaviour(OrderStatus persisted)
+    {
+        // Loading must not throw (read paths keep working); only behaviour needs a state class (phase 4).
+        var order = OrderMother.Materialized(persisted);
+        Assert.Equal(persisted, order.Status);
+
+        var ex = Assert.Throws<OrderingDomainException>(() => order.Cancel());
+        Assert.Contains("Unsupported order status", ex.Message);
+    }
+
+    [Fact]
+    public void State_follows_status_across_transitions_after_loading()
+    {
+        var order = OrderMother.Materialized(OrderStatus.Pending);
+
+        order.Confirm();
         order.Cancel();
 
         Assert.Equal(OrderStatus.Cancelled, order.Status);
+        Assert.Throws<OrderingDomainException>(() => order.Confirm());
     }
 }
