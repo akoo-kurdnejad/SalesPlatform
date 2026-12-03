@@ -1,0 +1,118 @@
+# فاز 1 — Vertical Slice سرویس Ordering: تقسیم به Task
+
+> مرجع: [ROADMAP.md](../ROADMAP.md) فاز 1. هر Task یک واحد کار در Claude Code است: کوچک، با تست، و با Commit مستقل.
+> ترتیب عمداً «اول درستی مدل و زیرساخت تست، بعد Endpoint» است: Endpointها روی مدلی ساخته می‌شوند که Concurrency و State آن درست است و از روز اول تست Integration واقعی دارند.
+> وضعیت تصمیم‌ها: **پیشنهادی** تا وقتی مالک پروژه تأیید کند؛ تصمیم‌های معماری قبل از پیاده‌سازی ADR می‌گیرند.
+
+| Task | آیتم‌های Roadmap | خروجی | ADR |
+|---|---|---|---|
+| T1 | 1.9، 1.4 | بازسازی State بدون وابستگی به Repository + Optimistic concurrency | — |
+| T2 | 1.8، 1.10 | Testcontainers Postgres + Architecture tests | — |
+| T3 | 1.1، 1.2 | `POST /api/orders` + CommandBus + ProblemDetails | — |
+| T4 | 1.3 | Idempotency-Key برای ثبت سفارش | ADR-0012 |
+| T5 | 1.5، 1.6 | Query side (Get/List) + Cancel/Confirm | — |
+| T6 | 1.7 | Observability پایه (OpenTelemetry) | ADR-0013 |
+
+> شماره ADRها ترتیبی‌اند؛ ADR Broker در فاز 2 شماره بعدی آزاد (احتمالاً 0014) را می‌گیرد.
+
+---
+
+## T1 — درستی مدل: State و Concurrency
+
+**بازسازی State (1.9)**
+- گزینه‌ها: (الف) مشتق‌کردن Lazy از `Status` داخل خود Aggregate؛ (ب) `IMaterializationInterceptor` در EF؛ (ج) نگه‌داشتن وضع فعلی.
+- **پیشنهاد: (الف).** `_state` فیلد غیرمپ‌شده و nullable می‌شود و یک Property خصوصی `State => _state ??= OrderState.From(Status)`. همه رفتارها از آن استفاده می‌کنند. `RestoreState` عمومی و Annotation بی‌اثر `OrderStateRestoration` حذف می‌شوند و Repository دیگر مسئول آن نیست.
+- چرا: صفر وابستگی به زیرساخت، هر مسیر بارگذاری (Query، Include، Tracking) درست کار می‌کند، و Domain خودکفا می‌ماند. (ب) کار می‌کند ولی قانون Domain را به EF گره می‌زند.
+- `OrderState.From` برای Statusهای بدون کلاس (`StockReserved` و ...) همچنان `DomainException` می‌دهد تا فاز 4.
+
+**Optimistic concurrency (1.4)**
+- گزینه‌ها: (الف) `xmin` در Postgres؛ (ب) `Version` خود Aggregate (از Framework) به‌عنوان Concurrency token که در Interceptor افزایش می‌یابد.
+- **پیشنهاد: (ب).** `Version` در Domain معنا دارد: بعداً برای `ETag`/`If-Match` در API و برای ترتیب Integration eventها استفاده می‌شود. `xmin` ساده‌تر است ولی Postgres-specific و برای API نامرئی است.
+- نکته حیاتی: اگر فقط یک `OrderItem` تغییر کند، EF خود `Order` را Modified نمی‌بیند. Interceptor باید با تغییر هر Entity داخل Aggregate، `Version` ریشه را افزایش دهد؛ وگرنه دو تغییر هم‌زمان روی آیتم‌ها Conflict نمی‌گیرند.
+- قبل از پیاده‌سازی بررسی شود `AggregateRoot.Version` در Framework چطور Set می‌شود (Setter، افزایش داخلی یا هیچ).
+- `DbUpdateConcurrencyException` در T3 به 409 نگاشت می‌شود.
+
+**DoD:** تست Domain برای بارگذاری با هر Status؛ تست Integration که دو `DbContext` هم‌زمان یک سفارش را تغییر می‌دهند و دومی Concurrency exception می‌گیرد (حالت تغییر فقط آیتم هم پوشش داده شود)؛ Migration بازبینی‌شده.
+
+---
+
+## T2 — زیرساخت تست
+
+- `Testcontainers.PostgreSql` با یک Fixture مشترک (`ICollectionFixture`) — یک Container برای کل Collection، دیتابیس تمیز بین تست‌ها (Respawn یا Transaction rollback).
+- `WebApplicationFactory<Program>` که Connection string را از Container می‌گیرد؛ وابستگی به `ORDERING_TEST_CONNECTION` حذف می‌شود.
+- CI: Runnerهای Ubuntu در GitHub Actions Docker دارند؛ تست‌های Integration در CI هم اجرا شوند.
+- Architecture tests (ArchUnitNET یا NetArchTest): Domain به هیچ لایه بیرونی و به EF وابسته نیست؛ ApplicationService به DataAccess و WebApi وابسته نیست؛ هیچ نوع در فضای نام `DTOs` در امضای متدهای Domain نمی‌آید.
+- InMemory provider فقط برای تست‌های DI باقی بماند؛ Round-trip واقعی روی Postgres انجام شود (InMemory رفتار Owned type، Concurrency و Constraintها را درست شبیه‌سازی نمی‌کند).
+
+**DoD:** `dotnet test` محلی و در CI بدون تنظیم دستی، تست‌های Postgres را اجرا می‌کند.
+
+---
+
+## T3 — Endpoint و نگاشت خطا
+
+- **Controllers یا Minimal API؟** پوشه `Controllers` وجود دارد ولی خالی است. Minimal API با `MapGroup` و `TypedResults` در .NET 10 کم‌تشریفات‌تر است و OpenAPI دقیق‌تری می‌سازد؛ Controllers برای تیم‌هایی که Filter و Convention زیاد دارند آشناتر است. **پیشنهاد: Minimal API** (هر سرویس Endpointهای کمی دارد). هر دو قابل‌دفاع‌اند؛ فقط یکی انتخاب و در CLAUDE.md ثبت شود.
+- `ICommandBus`/`IQueryBus` در Autofac ثبت شوند؛ Endpoint فقط Request → Command و Result → Response.
+- `IExceptionHandler` + `AddProblemDetails`:
+
+| Exception | Status |
+|---|---|
+| `ValidationException` (FluentValidation) | 400 با `ValidationProblemDetails` و دیکشنری `errors` |
+| `DomainException` / `BusinessRuleValidationException` | 422 |
+| NotFound (Exception یا Result اختصاصی) | 404 |
+| `DbUpdateConcurrencyException` | 409 |
+| بقیه | 500 بدون جزئیات داخلی؛ `traceId` در پاسخ |
+
+- `POST /api/orders` → `201 Created` + هدر `Location`.
+- قیمت از کلاینت: Endpoint طبق ROADMAP «داخلی» است؛ در OpenAPI توضیح داده شود.
+
+**DoD:** تست‌های Endpoint روی Testcontainers برای 201، 400، 422 و 500.
+
+---
+
+## T4 — Idempotency (ADR-0012)
+
+- **کجا اجرا شود؟** (الف) Middleware/Filter در HTTP با Cache؛ (ب) Decorator در Application که رکورد Idempotency را در **همان تراکنش** سفارش ذخیره می‌کند.
+- **پیشنهاد: (ب).** فقط این گزینه اتمیک است: یا هم سفارش و هم رکورد ثبت می‌شوند یا هیچ‌کدام. (الف) بین «سفارش ثبت شد» و «پاسخ Cache شد» پنجره خطا دارد.
+- طراحی: هدر `Idempotency-Key` برای `POST /api/orders` اجباری؛ جدول `IdempotencyRecords(Key, Scope, RequestHash, ResultId, CreatedAt)` با Unique index روی `(Scope, Key)`؛ Command با `IIdempotentCommand` علامت می‌خورد.
+- رفتارها: کلید تکراری + Body یکسان → همان پاسخ (201 با همان Id)؛ کلید تکراری + Body متفاوت → 422؛ دو درخواست هم‌زمان با یک کلید → یکی موفق، دیگری Unique violation → 409 (کلاینت Retry می‌کند و پاسخ ذخیره‌شده را می‌گیرد).
+- `Scope` فعلاً `CustomerId` است؛ بعد از Identity (فاز 5) از Token گرفته می‌شود. سیاست پاک‌سازی (مثلاً ۲۴ ساعت) در ADR ثبت شود.
+
+**DoD:** تست ارسال تکراری، Body متفاوت، و درخواست هم‌زمان.
+
+---
+
+## T5 — Query side و Cancel/Confirm
+
+- Query handlerها در **DataAccess** پیاده‌سازی می‌شوند (Interface در Application)، با `AsNoTracking` و Projection مستقیم به DTO؛ از Repository عبور نمی‌کنند. این CQRS عمل‌گرایانه با یک دیتابیس است؛ Read model جدا (Mongo) فعلاً Overengineering است.
+- `GET /api/orders/{id}` و `GET /api/orders?customerId=&page=&pageSize=` با سقف `pageSize`. Offset pagination فعلاً کافی است؛ Keyset وقتی حجم واقعاً بزرگ شد.
+- ⚠️ IDOR: فیلتر `customerId` از QueryString تا Identity (فاز 5) ناامن است. فعلاً داخلی؛ در فاز 5 از Claim گرفته می‌شود.
+- `POST /api/orders/{id}/cancel` و `/confirm`: Confirm در عمل کار Saga است؛ اینجا فقط برای تست State pattern از بیرون و به‌عنوان Endpoint داخلی/ادمین.
+- اختیاری: `ETag` از `Version` و `If-Match` روی Cancel.
+
+**DoD:** ثبت → خواندن → لغو با `.http`؛ لغو سفارش لغوشده → 422.
+
+---
+
+## T6 — Observability پایه (ADR-0013)
+
+- **Trace و Metric:** OpenTelemetry SDK (ASP.NET Core، HttpClient، EF Core/Npgsql) با Exporter OTLP.
+- **Log — Serilog (تصمیم مالک پروژه):**
+  - `Serilog.AspNetCore` با Bootstrap logger (لاگ خطاهای Startup) و پیکربندی از `appsettings` (`Serilog.Settings.Configuration`).
+  - ارسال به Loki از طریق **`Serilog.Sinks.OpenTelemetry`** به همان OTel Collector — نه Sink مستقیم Loki. یک مسیر واحد برای هر سه سیگنال، و `TraceId`/`SpanId` از `Activity.Current` خودکار روی لاگ می‌نشیند تا Log↔Trace در Grafana لینک شود.
+  - Console sink برای Dev (خوانا) و JSON ساختاریافته در Container.
+  - `UseSerilogRequestLogging` به‌جای لاگ‌های پرحجم پیش‌فرض ASP.NET Core؛ Enricherهای `FromLogContext`، نام سرویس و Environment.
+  - ⚠️ `builder.Logging.AddOpenTelemetry` فعال نشود؛ وگرنه هر لاگ دو بار به Loki می‌رسد.
+  - هیچ داده حساس (آدرس کامل، Connection string، Token) در Destructuring لاگ نشود.
+  - در فاز 3 پیکربندی Serilog + OTel به قالب مشترک سرویس‌ها (Framework یا `BuildingBlocks`) منتقل می‌شود تا تکرار نشود.
+- **Backend محلی:** `grafana/otel-lgtm` — یک Container شامل OTel Collector، Prometheus (Metric)، Loki (Log)، Tempo (Trace) و Grafana. Image برای Dev/Demo/Test است، نه Production.
+  - جایگزین سبک‌تر: Aspire Dashboard (درون‌حافظه‌ای، بدون Dashboard سفارشی و Alert).
+  - چون کد فقط OTLP می‌فرستد، تعویض Backend فقط تغییر Endpoint است، نه کد.
+- **فاز 6:** جداکردن Collector، Prometheus، Loki و Tempo به Containerهای مستقل با Retention، Dashboardهای سفارشی (RED metrics هر سرویس) و Alert — نزدیک به چیدمان Production.
+- Correlation: `traceId` استاندارد W3C؛ همان مقدار در ProblemDetails (T3). Log و Trace در Grafana با `traceId` به هم لینک می‌شوند.
+
+**DoD:** یک درخواست ثبت سفارش در Grafana: Trace در Tempo با Span مربوط به EF، لاگ‌های همان `traceId` در Loki، و Metric درخواست‌ها در Prometheus.
+
+---
+
+## خروجی Portfolio پایان فاز 1
+README با دیاگرام C4 (Context و Container)، Badgeهای CI و Coverage، و بخش «در ۵ دقیقه اجرا کنید».

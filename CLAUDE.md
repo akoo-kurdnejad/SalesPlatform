@@ -42,6 +42,10 @@ Do not re-implement these; build on them. **Source:** `D:\Framework\Framework` (
 - Every new handler/service must resolve from the real container: `Ordering.WebApi.Tests/CompositionRootTests` boots the host without a DB — extend it when adding handlers.
 - Tables in schema `Ordering`; money as `numeric(18,2)`; timestamps `timestamp with time zone`.
 
+## Git workflow
+- Every task runs on a new branch from an up-to-date `master`: `feature/phase<N>-t<M>-<slug>` (e.g. `feature/phase1-t1-state-concurrency`).
+- **Do not commit, push or merge.** Leave all changes uncommitted on the branch; the owner reviews the diff and commits. At the end, summarise the changed files and suggest commit message(s).
+
 ## Commands
 Git for Windows: `C:\Program Files\Git\cmd\git.exe` (on PATH; a shell/VS Code started before the install needs a restart to see it).
 

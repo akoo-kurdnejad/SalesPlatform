@@ -140,5 +140,6 @@ Notification، Fulfillment، Customer؛ Read model با MongoDB فقط جایی 
 ## روش کار ترکیبی
 - **چت Project «SalesPlatform» در Claude:** برنامه‌ریزی، طراحی، پیش‌نویس ADR، Review کد و پیشرفت.
 - **Claude Code داخل Repo:** پیاده‌سازی، Build، تست، Migration، Commit.
+- **Git workflow:** هر Task در یک Branch جدید از `master` (`feature/phase<N>-t<M>-<slug>`). Claude Code تغییرات را **Commit نمی‌کند**؛ مالک پروژه Code review، Commit و Merge را انجام می‌دهد.
 - **منبع حقیقت مشترک:** همین فایل + `CHECKPOINT.md` + git log. هر Task در Claude Code با به‌روزرسانی CHECKPOINT و Commit تمام می‌شود تا چت برنامه‌ریزی از همان نقطه ادامه دهد.
 
