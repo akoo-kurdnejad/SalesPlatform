@@ -52,6 +52,7 @@
   <Folder Name="/tests/Services/" />
   <Folder Name="/tests/Services/Ordering/">
     <Project Path="tests/Services/Ordering/Ordering.ApplicationService.Tests/Ordering.ApplicationService.Tests.csproj" />
+    <Project Path="tests/Services/Ordering/Ordering.ArchitectureTests/Ordering.ArchitectureTests.csproj" />
     <Project Path="tests/Services/Ordering/Ordering.DataAccess.Tests/Ordering.DataAccess.Tests.csproj" />
     <Project Path="tests/Services/Ordering/Ordering.Domain.Tests/Ordering.Domain.Tests.csproj" Id="828be8c7-8fbf-465f-94c3-1a2d77649c15" />
     <Project Path="tests/Services/Ordering/Ordering.IntegrationTests/Ordering.IntegrationTests.csproj" />
