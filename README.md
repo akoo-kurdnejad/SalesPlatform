@@ -10,7 +10,7 @@ Project vision, bounded contexts and roadmap: [docs/CHECKPOINT.md](docs/CHECKPOI
 
 ## Prerequisites
 - .NET SDK 10 or newer (see `global.json`)
-- Docker Desktop (for PostgreSQL)
+- Docker Desktop (for PostgreSQL, and for the integration tests, which start their own `postgres:17-alpine` container)
 - Repo-local tools (incl. `dotnet-ef`): run `dotnet tool restore` once after cloning
 
 ## Getting started
@@ -26,7 +26,7 @@ dotnet user-secrets set "ConnectionStrings:OrderingDatabase" `
 
 # 3. Build, test, run
 dotnet build SalesPlatform.slnx
-dotnet test  SalesPlatform.slnx
+dotnet test  SalesPlatform.slnx      # Docker must be running: Ordering.IntegrationTests uses Testcontainers
 dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi
 ```
 The API listens on `http://localhost:5278`. Health check: `/health`; OpenAPI (Development): `/openapi/v1.json`.

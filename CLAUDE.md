@@ -16,9 +16,14 @@ src/Services/Ordering/
   ApplicationCore/Ordering.ApplicationService   Commands/handlers/validators, DTOs, IUnitOfWork, Autofac module.
   Infrastructure/Ordering.DataAccess            EF Core DbContext, configurations, repositories, outbox interceptor, migrations.
   EndPoints/Ordering.WebApi                     ASP.NET Core host, Autofac container, health checks, OpenAPI.
-tests/Services/Ordering/                        xUnit: *.Domain.Tests (model), *.ApplicationService.Tests (validators),
-                                                *.DataAccess.Tests (DI wiring, outbox, EF round-trip via InMemory),
-                                                *.WebApi.Tests (real host + Autofac container; PostgresIntegrationTests needs ORDERING_TEST_CONNECTION).
+tests/Services/Ordering/                        xUnit:
+  Ordering.Domain.Tests                         domain model, state per persisted status (no DB)
+  Ordering.ApplicationService.Tests             validators (no DB)
+  Ordering.DataAccess.Tests                     DI wiring, outbox interceptor, EF model rules (no DB, no InMemory)
+  Ordering.WebApi.Tests                         real host + Autofac composition root (no DB)
+  Ordering.ArchitectureTests                    layer dependencies (ArchUnitNET) + no DTOs in Domain's public surface
+  Ordering.IntegrationTests                     everything that needs PostgreSQL: one Testcontainers container (postgres:17-alpine)
+                                                per run, migrations once, Respawn reset before each test. Needs Docker.
 deploy/                                         docker-compose for local infra.
 nuget-local/                                    Vendored in-house Framework.* nupkgs (restore source, see nuget.config).
 ```
@@ -52,12 +57,12 @@ Git for Windows: `C:\Program Files\Git\cmd\git.exe` (on PATH; a shell/VS Code st
 
 ```powershell
 dotnet build SalesPlatform.slnx
-dotnet test  SalesPlatform.slnx
-# + PostgreSQL integration test (drops/re-creates a *_Tests DB from the migrations; skipped when unset):
-$env:ORDERING_TEST_CONNECTION="Host=localhost;Port=5433;Database=Ordering_DB_Tests;Username=postgres;Password=<pwd>"; dotnet test SalesPlatform.slnx
+dotnet test  SalesPlatform.slnx      # needs Docker running (Ordering.IntegrationTests); ~15 s warm, first run pulls postgres:17-alpine
+dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName!~Ordering.IntegrationTests"   # fast loop without Docker
 dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi        # http://localhost:5278, /health, /openapi/v1.json
 
-# Local Postgres: the user already runs a `postgres` (15-alpine) container on 5433 with Ordering_DB.
+# Local Postgres: the user runs a `postgres` (17-alpine) container on 5433 with Ordering_DB, managed by their own
+# compose file outside this repo (D:\docker\docker-compose-postgres.yml, together with pgAdmin on :8888).
 # deploy/docker-compose.yml is for fresh machines only — it would collide on port 5433 here.
 docker compose -f deploy/docker-compose.yml up -d
 
@@ -77,7 +82,11 @@ dotnet ef database update      -p src/Services/Ordering/Infrastructure/Ordering.
 - Order lifecycle changes go through `_state` (`OrderState` subclasses); `Order.SetState` updates both `_state` and `Status`. New mutating behaviour = new virtual on `OrderState` + override in the states that allow it.
 - Outbox rows use the domain event's `EventId` as `Id` and type `FullName` as `EventType` (consumers deduplicate on `Id`).
 - **EF only checks the row it updates**: a change to an `OrderItem` or owned type alone leaves the `Order` row `Unchanged`, so without the version bump two concurrent item changes would not conflict. `SaveChangesInterceptor.SavingChanges` runs *before* EF's own `DetectChanges` — call `ChangeTracker.DetectChanges()` first when an interceptor inspects entity states.
-- PostgreSQL test classes share one database: put them in `[Collection(PostgresCollection.Name)]`, call `EnsureDatabaseAsync()`, and assert only on rows the test created.
+- **Tests that need real database behaviour go in `Ordering.IntegrationTests`, never InMemory.** InMemory does not reproduce owned types, concurrency tokens, constraints or SQL types. A PostgreSQL test class derives from `PostgresTestBase` (constructor takes `PostgresFixture`). It gets an empty `Ordering` schema before each test, so assert on *all* rows; never filter by ids or payload. Use `Factory.Services.CreateScope()`: one scope = one DbContext = one "request".
+  - Don't add a second Postgres test project or collection: an xUnit collection fixture can't be shared across assemblies, so that would start a second container.
+- The PostgreSQL fixture fails every test in the collection with an explicit "need Docker" message when Docker is unreachable; this is intentional, never turn it into a Skip. Testcontainers tries several Docker endpoints (`DOCKER_HOST`, Docker Desktop pipe, …) and uses the first that works, so a wrong `DOCKER_HOST` alone does not reproduce "no Docker".
+- Dev, tests and `deploy/docker-compose.yml` all use `postgres:17-alpine`; keep them on the same major version.
+- Every architecture rule has a self-test that applies it where the dependency *does* exist. A rule over types that were not loaded passes vacuously; EF Core's assembly is loaded explicitly for that reason. Keep this pattern when adding rules.
 
 ## Open items
 - No HTTP endpoint / command dispatch yet: `Controllers/` is empty and `ICommandBus` (`AutofacCommandBus`) is not registered. No exception→ProblemDetails mapping yet (`ValidationException`/`DomainException` would surface as 500).

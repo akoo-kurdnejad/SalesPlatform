@@ -9,6 +9,8 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    # Integration tests start a PostgreSQL container (Testcontainers); a hung container must not hold the job for hours.
+    timeout-minutes: 20
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -25,6 +27,11 @@ jobs:
 
       - name: Build
         run: dotnet build SalesPlatform.slnx --configuration Release --no-restore
+
+      # Ordering.IntegrationTests need Docker (Testcontainers, postgres:17-alpine); ubuntu-latest provides it.
+      # Printed so a failing integration run shows immediately whether Docker was available.
+      - name: Docker
+        run: docker version
 
       - name: Test
         run: dotnet test SalesPlatform.slnx --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults

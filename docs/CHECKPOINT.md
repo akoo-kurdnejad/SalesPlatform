@@ -4,7 +4,11 @@
 
 - **Last Updated:** 2026-12-03
 - **Active Bounded Context:** `Ordering`
-- **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)). **T1 (State + Concurrency)** پیاده‌سازی شده روی Branch `feature/phase1-t1-state-concurrency` و منتظر Review و Commit مالک پروژه است ← بعدی: **T2** (Testcontainers + Architecture tests). فاز 0 کامل است، به‌جز 0.2 (Rotate پسورد).
+- **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)).
+  - ✅ T1 (State + Concurrency) در `master` است.
+  - ✅ T2 (زیرساخت تست) در `master` است.
+  - بعدی: **T3** (`POST /api/orders`، با Spec Kit).
+  - فاز 0 کامل است.
 - **CI:** سبز روی `master` ([GitHub Actions](https://github.com/akoo-kurdnejad/SalesPlatform/actions))
 - **Tech Stack:** .NET 10، EF Core 10 (`Npgsql`)، PostgreSQL 15 (Docker Desktop)، Autofac، FluentValidation، xUnit — DDD / Clean Architecture / CQRS
 
@@ -146,17 +150,22 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - [x] `OrderingDbContext`، Configurationها، `OrderRepository`، `UnitOfWork`
 - [x] Outbox/Inbox: جدول‌ها و `OutboxDomainEventInterceptor` (ثبت‌شده در DI)
 - [x] Migrationها: `initial`، `add_outbox_inbox`، `RequiredOwnedColumnsAndProvince` — هر سه روی `Ordering_DB` اعمال شده‌اند
-- [x] **فاز 1 / T1** (Branch، Commit‌نشده): بازسازی Lazy State، حذف `RestoreState` و Annotation بی‌اثر `OrderStateRestoration`، Optimistic concurrency با `Version` + `AggregateVersionInterceptor`.
+- [x] **فاز 1 / T1** (در `master`، `be36df3` و `34015d5`): بازسازی Lazy State، حذف `RestoreState` و Annotation بی‌اثر `OrderStateRestoration`، Optimistic concurrency با `Version` + `AggregateVersionInterceptor`.
   Migration `AddOrderVersionConcurrencyToken` (`ADD "Version" bigint NOT NULL DEFAULT 0`) روی `Ordering_DB` اعمال شده است (2026-12-03). هر چهار Migration اعمال شده‌اند.
-  توجه: کد این Migration هنوز فقط روی Branch است؛ اگر Branch کنار گذاشته شود، باید با `dotnet ef database update RequiredOwnedColumnsAndProvince` برگردانده شود.
 
 ### Ordering — WebApi / زیرساخت توسعه
 - [x] Host با Autofac، Health check PostgreSQL (`/health`)، OpenAPI، اجرای Migration در Development
 - [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` + `nuget-local/`
 - [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
 - [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`ea353fd` build، `b329fa1` fix، `c232e09` test، `2e0683d` docs). هر Commit جداگانه build و تست شده است.
-- [x] تست‌ها: ۹۴ تست. Domain ۵۸ (شامل همه ترکیب‌های وضعیت × عملیات پس از بارگذاری)، Validator ۷، DataAccess ۱۳ (شامل نسخه‌گذاری Aggregate با InMemory)، WebApi ۱۶.
-  از این ۱۶، ۱۳ تست روی Postgres واقعی اجرا می‌شوند (Integration، Conflict هم‌زمان با دو DbContext حتی وقتی فقط آیتم تغییر کند، بارگذاری از هر مسیر). این‌ها اختیاری‌اند و با `ORDERING_TEST_CONNECTION` فعال می‌شوند؛ در CI تا T2 Skip می‌شوند.
+- [x] **فاز 1 / T2، زیرساخت تست** (در `master`): ۱۰۷ تست، همه همیشه اجرا می‌شوند (هیچ Skip):
+  - Domain ۵۸، Validator ۷، WebApi ۳ (Composition root).
+  - DataAccess ۵: DI و Outbox interceptor، به‌علاوه تست مدل EF که هر `IAggregateRoot` یک `Version` از نوع `long` با `IsConcurrencyToken` داشته باشد.
+  - **Architecture ۱۰** (ArchUnitNET): جهت وابستگی لایه‌ها، Domain بدون EF، هیچ DTO در امضای عمومی Domain. هر قاعده یک Self-test دارد.
+  - **Integration ۲۴** روی **Testcontainers** (`postgres:17-alpine`): یک Container برای کل اجرا، Migrationها یک بار از صفر، Respawn قبل از هر تست. شامل Round-trip، نسخه‌گذاری، Conflict هم‌زمان و بارگذاری از هر مسیر.
+  - InMemory provider و `ORDERING_TEST_CONNECTION` حذف شدند. تست‌های Postgres به Docker نیاز دارند؛ بدون Docker با پیام صریح Fail می‌شوند (نه Skip).
+  - CI روی `ubuntu-latest` همه را اجرا می‌کند (Docker موجود است). Workflow فقط `timeout-minutes` و گام تشخیصی `docker version` گرفت.
+  - زمان کل `dotnet test` (گرم، پس از Build): قبل ۷.۶ ثانیه (۹۵ تست با DB خارجی) ← بعد حدود ۱۵ ثانیه (۱۰۷ تست با Container). اجرای اول برای Pull تصویر حدود ۲ دقیقه.
 - [x] مستندات: ADR 0001 تا 0011، `ROADMAP.md`، `CLAUDE.md`، `README.md`، تکمیل همین فایل
 
 ---
@@ -169,15 +178,15 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - **Conflict هنوز به 409 نگاشت نمی‌شود:** `DbUpdateConcurrencyException` فعلاً 500 است (فاز 1 / T3).
 - **`SequenceNumber` (Framework):** ذخیره نمی‌شود و پس از بارگذاری از صفر شروع می‌شود. پیشنهاد: انتقال `Version` به `AggregateRoot` در Framework 1.1.0 و تصمیم درباره `SequenceNumber` در همان نسخه.
 - **امنیت:** قیمت و نام کالا از Request می‌آیند و Endpoint تا ساخت Basket/Pricing «داخلی» است.
-- **امنیت:** پسورد قدیمی Postgres در تاریخچه git ریپوی **عمومی** است و باید Rotate شود (فاز 0.2).
+- **امنیت:** پسورد قدیمی Postgres که در تاریخچه git ریپوی عمومی است، از 2026-12-03 بی‌اعتبار است (Rotate شد، فاز 0.2).
 
 ---
 
 ## فاز فعال و قدم بعدی
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
-1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ⏳ **باقی‌مانده: 0.2، Rotate پسورد Postgres** (کار مالک پروژه؛ ریپو عمومی است).
-2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency (در انتظار Review/Commit) ← **T2** Testcontainers + Architecture tests ← T3 `POST /api/orders` + ProblemDetails ← T4 Idempotency ← T5 Query و Cancel/Confirm ← T6 Observability.
+1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ✅ 0.2، Rotate پسورد Postgres (2026-12-03).
+2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← **T3** `POST /api/orders` + ProblemDetails ← T4 Idempotency ← T5 Query و Cancel/Confirm ← T6 Observability.
 
 ---
 
