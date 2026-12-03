@@ -361,3 +361,12 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# ----- SalesPlatform -----
+# Local env files (secrets). Templates (*.example) stay tracked.
+.env
+deploy/.env
+# Vendored in-house packages must be committed (overrides *.nupkg above)
+!nuget-local/
+!nuget-local/*.nupkg
+# Test output
+TestResults/

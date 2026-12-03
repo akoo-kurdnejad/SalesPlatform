@@ -1,13 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>disable</Nullable>
+    <!-- 'annotations' keeps today's behaviour (no nullable warnings) but allows the existing `?` annotations without CS8632. -->
+    <Nullable>annotations</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="FrameworkDomainLibrary" Version="1.0.0" />
+    <PackageReference Include="FrameworkDomainLibrary" />
   </ItemGroup>
 
   <ItemGroup>

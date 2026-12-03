@@ -1,0 +1,29 @@
+# Local infrastructure for SalesPlatform.
+#   cp deploy/.env.example deploy/.env      (then set POSTGRES_PASSWORD)
+#   docker compose -f deploy/docker-compose.yml up -d
+#
+# Services are added here as bounded contexts come online (RabbitMQ, Redis, MongoDB, ...).
+
+name: salesplatform
+
+services:
+  ordering-db:
+    image: postgres:17-alpine
+    container_name: salesplatform-ordering-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: Ordering_DB
+    ports:
+      - "${ORDERING_DB_PORT:-5433}:5432"
+    volumes:
+      - ordering-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d Ordering_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ordering-db-data:
