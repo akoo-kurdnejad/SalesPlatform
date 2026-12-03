@@ -51,5 +51,6 @@ internal sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderIte
                  .HasMaxLength(10)
                  .IsRequired();
         });
+        builder.Navigation(i => i.UnitPrice).IsRequired();
     }
 }

@@ -16,7 +16,8 @@ namespace Ordering.DataAccess
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.HasDefaultSchema("ordering");
+            // Must match the explicit schema used in every IEntityTypeConfiguration and the migrations history table.
+            modelBuilder.HasDefaultSchema("Ordering");
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(OrderingDbContext).Assembly);
             base.OnModelCreating(modelBuilder);
         }

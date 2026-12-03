@@ -10,7 +10,7 @@ namespace Ordering.Domain.Models.Orders.States
             => OrderStatus.Pending;
 
         public override void AddItem(Order order, OrderItemInput itemInput)
-            => order.AddItem(itemInput);
+            => order.AddItemCore(itemInput);
 
         public override void Confirm(Order order)
             => order.SetState(new ConfirmedOrderState());

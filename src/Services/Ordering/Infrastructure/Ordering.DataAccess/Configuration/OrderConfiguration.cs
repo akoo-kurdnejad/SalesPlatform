@@ -24,8 +24,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
                .HasConversion(id => id.Value, value => new CustomerId(value))
                .IsRequired();
 
-        // چون Status به صورت => _state.Status است، از HasConversion روی پراپرتی استفاده می‌کنیم
-        // و برای خواندن از دیتابیس به صورت Setter نیاز به تنظیم دسترسی یا Shadow/Backing داریم:
+        // Status با private setter ذخیره می‌شود؛ _state بعد از بارگذاری توسط OrderRepository از روی آن بازسازی می‌شود (RestoreState)
         builder.Property(o => o.Status)
                .HasColumnName("Status")
                .HasConversion<string>()
@@ -45,22 +44,28 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
                  .HasMaxLength(10)
                  .IsRequired();
         });
+        builder.Navigation(o => o.TotalAmount).IsRequired();
 
         builder.OwnsOne(o => o.ShippingAddress, addr =>
         {
             addr.Property(a => a.Country).HasColumnName("Shipping_Country").HasMaxLength(100).IsRequired();
+            // Province is optional in the domain but stored as '' (Address.Create), so the column is NOT NULL.
+            addr.Property(a => a.Province).HasColumnName("Shipping_Province").HasMaxLength(100).IsRequired();
             addr.Property(a => a.City).HasColumnName("Shipping_City").HasMaxLength(100).IsRequired();
             addr.Property(a => a.Street).HasColumnName("Shipping_Street").HasMaxLength(250).IsRequired();
             addr.Property(a => a.PostalCode).HasColumnName("Shipping_PostalCode").HasMaxLength(20).IsRequired();
         });
+        builder.Navigation(o => o.ShippingAddress).IsRequired();
 
         builder.OwnsOne(o => o.BillingAddress, addr =>
         {
             addr.Property(a => a.Country).HasColumnName("Billing_Country").HasMaxLength(100).IsRequired();
+            addr.Property(a => a.Province).HasColumnName("Billing_Province").HasMaxLength(100).IsRequired();
             addr.Property(a => a.City).HasColumnName("Billing_City").HasMaxLength(100).IsRequired();
             addr.Property(a => a.Street).HasColumnName("Billing_Street").HasMaxLength(250).IsRequired();
             addr.Property(a => a.PostalCode).HasColumnName("Billing_PostalCode").HasMaxLength(20).IsRequired();
         });
+        builder.Navigation(o => o.BillingAddress).IsRequired();
 
         builder.HasMany(o => o.Items)
                .WithOne()

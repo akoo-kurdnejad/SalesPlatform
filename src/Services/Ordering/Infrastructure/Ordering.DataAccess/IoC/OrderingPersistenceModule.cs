@@ -12,7 +12,6 @@ namespace Ordering.DataAccess.IoC
         {
             builder.RegisterType<UnitOfWork>().As<IUnitOfWork>().InstancePerLifetimeScope();
             builder.RegisterType<OrderRepository>().As<IOrderRepository>().InstancePerLifetimeScope();
-            builder.RegisterType<OrderRepository>().As<IOrderRepository>().InstancePerLifetimeScope();
         }
     }
 }

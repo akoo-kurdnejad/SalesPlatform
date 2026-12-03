@@ -1,7 +1,7 @@
 ﻿using FluentValidation;
 using Framework.Application.Commands;
 
-namespace Framework.Application.Validation
+namespace Ordering.ApplicationService.Decorators
 {
     public sealed class ValidationCommandHandlerDecorator<TCommand, TResult> : ICommandHandler<TCommand, TResult>
         where TCommand : ICommand<TResult>

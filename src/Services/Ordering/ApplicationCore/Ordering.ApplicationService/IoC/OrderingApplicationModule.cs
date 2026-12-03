@@ -1,7 +1,7 @@
 ﻿using Autofac;
 using FluentValidation;
 using Framework.Application.Commands;
-using Framework.Application.Validation;
+using Ordering.ApplicationService.Decorators;
 using System.Reflection;
 
 namespace Ordering.ApplicationService.IoC

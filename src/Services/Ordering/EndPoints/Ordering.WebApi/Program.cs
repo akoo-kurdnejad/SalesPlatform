@@ -11,6 +11,9 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 #region Configuration
+// Handlers take TimeProvider instead of DateTime.UtcNow; tests can swap in a fake clock.
+builder.Services.AddSingleton(TimeProvider.System);
+
 builder.Services.AddOrderingDataAccessEf(builder.Configuration);
 
 var connectionString = builder.Configuration.GetConnectionString("OrderingDatabase")!;
@@ -45,3 +48,6 @@ app.MapHealthChecks("/health");
 app.MapControllers();
 
 app.Run();
+
+// Exposed for WebApplicationFactory<Program> in Ordering.WebApi.Tests.
+public partial class Program;

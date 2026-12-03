@@ -17,7 +17,7 @@ namespace Ordering.DataAccess.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasDefaultSchema("ordering")
+                .HasDefaultSchema("Ordering")
                 .HasAnnotation("ProductVersion", "10.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -191,7 +191,10 @@ namespace Ordering.DataAccess.Migrations
                                 .HasColumnName("Billing_PostalCode");
 
                             b1.Property<string>("Province")
-                                .HasColumnType("text");
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("Billing_Province");
 
                             b1.Property<string>("Street")
                                 .IsRequired()
@@ -231,7 +234,10 @@ namespace Ordering.DataAccess.Migrations
                                 .HasColumnName("Shipping_PostalCode");
 
                             b1.Property<string>("Province")
-                                .HasColumnType("text");
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("Shipping_Province");
 
                             b1.Property<string>("Street")
                                 .IsRequired()
@@ -270,11 +276,14 @@ namespace Ordering.DataAccess.Migrations
                                 .HasForeignKey("OrderId");
                         });
 
-                    b.Navigation("BillingAddress");
+                    b.Navigation("BillingAddress")
+                        .IsRequired();
 
-                    b.Navigation("ShippingAddress");
+                    b.Navigation("ShippingAddress")
+                        .IsRequired();
 
-                    b.Navigation("TotalAmount");
+                    b.Navigation("TotalAmount")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Ordering.Domain.Models.Orders.Entities.OrderItem", b =>
@@ -308,7 +317,8 @@ namespace Ordering.DataAccess.Migrations
                                 .HasForeignKey("OrderItemId");
                         });
 
-                    b.Navigation("UnitPrice");
+                    b.Navigation("UnitPrice")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Ordering.Domain.Models.Orders.Entities.Order", b =>

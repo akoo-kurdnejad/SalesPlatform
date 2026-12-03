@@ -24,7 +24,7 @@ namespace Ordering.Domain.Models.Orders.ValueObjects
             PostalCode = postalCode;
         }
 
-        public static Address Create(string country, string province, string city, string street, string postalCode)
+        public static Address Create(string country, string? province, string city, string street, string postalCode)
         {
             if (string.IsNullOrWhiteSpace(country))
                 throw new DomainException("Country is required.");
@@ -45,6 +45,11 @@ namespace Ordering.Domain.Models.Orders.ValueObjects
                 street.Trim(),
                 postalCode.Trim());
         }
+
+        /// <summary>
+        /// نسخه‌ی مستقل با همان مقادیر. EF Core اجازه نمی‌دهد یک نمونه در دو owned navigation استفاده شود.
+        /// </summary>
+        internal Address Copy() => new(Country, Province, City, Street, PostalCode);
 
         protected override IEnumerable<object?> GetEqualityComponents()
         {

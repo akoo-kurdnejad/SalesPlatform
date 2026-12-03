@@ -48,22 +48,25 @@ namespace Ordering.DataAccess.Interceptors
             foreach (var aggregate in aggregates)
                 aggregate.ClearDomainEvents();
 
-            var now = DateTimeOffset.UtcNow;
             var outboxSet = context.Set<OutboxMessage>();
 
             foreach (var domainEvent in domainEvents)
             {
-                var eventType = domainEvent.GetType().AssemblyQualifiedName
-                        ?? domainEvent.GetType().FullName
-                        ?? domainEvent.GetType().Name;
+                var clrType = domainEvent.GetType();
 
-                var payload = JsonSerializer.Serialize(domainEvent, domainEvent.GetType(), SerializerOptions);
+                // FullName (namespace + type), not AssemblyQualifiedName: the latter embeds the assembly
+                // version, so every rebuild with a new version would make stored messages unresolvable.
+                var eventType = clrType.FullName ?? clrType.Name;
 
+                var payload = JsonSerializer.Serialize(domainEvent, clrType, SerializerOptions);
+
+                // Outbox Id = the event's own EventId, so consumers can deduplicate (Inbox) on a stable key
+                // and the timestamp reflects when the event happened, not when it was saved.
                 var outboxMessage = new OutboxMessage(
-                        Id: Guid.NewGuid(),
+                        Id: domainEvent.EventId,
                         EventType: eventType,
                         Payload: payload,
-                        OccurredOnUtc: now);
+                        OccurredOnUtc: domainEvent.OccurredOnUtc);
 
                 outboxSet.Add(outboxMessage);
             }

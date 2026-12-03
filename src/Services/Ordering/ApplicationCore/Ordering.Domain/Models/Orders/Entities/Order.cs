@@ -90,7 +90,10 @@ namespace Ordering.Domain.Models.Orders.Entities
 
             EnsureSingleCurrency(orderItems);
 
-            var effectiveBillingAddress = billingAddress ?? shippingAddress;
+            // Billing must be a separate instance from Shipping (EF owned types cannot share an instance).
+            var effectiveBillingAddress = billingAddress is null || ReferenceEquals(billingAddress, shippingAddress)
+                    ? shippingAddress.Copy()
+                    : billingAddress;
 
             var order = new Order(
                     OrderId.New(),
@@ -111,7 +114,12 @@ namespace Ordering.Domain.Models.Orders.Entities
         public void AddItem(OrderItemInput itemInput)
         {
             ArgumentNullException.ThrowIfNull(itemInput);
-            EnsureOrderCanBeModified();
+            // The current state decides whether the order may be modified; only Pending calls back into AddItemCore.
+            _state.AddItem(this, itemInput);
+        }
+
+        internal void AddItemCore(OrderItemInput itemInput)
+        {
             EnsureCurrencyMatchesExistingItems(itemInput.UnitPrice.Currency);
 
             var existingItem = _items
@@ -161,7 +169,12 @@ namespace Ordering.Domain.Models.Orders.Entities
                 RaiseDomainEvent(new OrderRejectedDomainEvent(Id, CustomerId, reason));
         }
 
-        internal void SetState(OrderState newState) => this._state = newState;
+        internal void SetState(OrderState newState)
+        {
+            ArgumentNullException.ThrowIfNull(newState);
+            this._state = newState;
+            this.Status = newState.Status;
+        }
 
         private static Money SumItemsTotal(IReadOnlyList<OrderItem> items)
         {
@@ -204,18 +217,6 @@ namespace Ordering.Domain.Models.Orders.Entities
             {
                 throw new DomainException("All order items must have the same currency.");
             }
-        }
-
-        private void EnsureOrderCanBeModified()
-        {
-            if (Status == OrderStatus.Confirmed)
-                throw new DomainException("Confirmed order items cannot be modified.");
-
-            if (Status == OrderStatus.Completed)
-                throw new DomainException("Completed order cannot be modified.");
-
-            if (Status is OrderStatus.Cancelled or OrderStatus.Rejected)
-                throw new DomainException($"Order in '{Status}' status cannot be modified.");
         }
 
         private void EnsureCurrencyMatchesExistingItems(string currency)

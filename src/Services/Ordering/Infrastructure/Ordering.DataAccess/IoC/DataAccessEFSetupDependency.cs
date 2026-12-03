@@ -9,6 +9,9 @@ public static class DataAccessEFSetupDependency
 {
     public static IServiceCollection AddOrderingDataAccessEf(this IServiceCollection services, IConfiguration configuration)
     {
+        // Stateless, so one instance can be shared by every DbContext.
+        services.AddSingleton<OutboxDomainEventInterceptor>();
+
         services.AddDbContext<OrderingDbContext>((sp, options) =>
         {
             var connectionString = configuration.GetConnectionString("OrderingDatabase");
