@@ -11,26 +11,20 @@ using Ordering.Domain.Models.Orders.Repository;
 using Ordering.Domain.Models.Orders.ValueObjects;
 using OrderingDomainException = Ordering.Domain.Models.Orders.Exception.DomainException;
 
-namespace Ordering.WebApi.Tests;
+namespace Ordering.IntegrationTests;
 
 /// <summary>
 /// Optimistic concurrency and state loading against real PostgreSQL. Each "session" is its own DI scope, i.e. its own
 /// DbContext, exactly like two concurrent HTTP requests.
 /// </summary>
-[Collection(PostgresCollection.Name)]
-public class OrderConcurrencyPostgresTests
+public class OrderConcurrencyTests(PostgresFixture fixture) : PostgresTestBase(fixture)
 {
-    private readonly PostgresApiFactory _factory;
-
-    public OrderConcurrencyPostgresTests(PostgresApiFactory factory) => _factory = factory;
-
     private static readonly Guid ProductId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid VariantId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     private async Task<OrderId> PlaceOrderAsync()
     {
-        await _factory.EnsureDatabaseAsync();
-        using var scope = _factory.Services.CreateScope();
+        using var scope = Factory.Services.CreateScope();
         var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>();
         var id = await handler.HandleAsync(new PlaceOrderCommand(
             Guid.NewGuid(),
@@ -49,7 +43,7 @@ public class OrderConcurrencyPostgresTests
 
         private Session(IServiceScope scope, OrderingDbContext db, Order order) => (_scope, Db, Order) = (scope, db, order);
 
-        public static async Task<Session> OpenAsync(PostgresApiFactory factory, OrderId id)
+        public static async Task<Session> OpenAsync(OrderingApiFactory factory, OrderId id)
         {
             var scope = factory.Services.CreateScope();
             var order = await scope.ServiceProvider.GetRequiredService<IOrderRepository>().GetByIdAsync(id, default);
@@ -70,19 +64,19 @@ public class OrderConcurrencyPostgresTests
 
     private async Task<Order> ReloadAsync(OrderId id)
     {
-        using var session = await Session.OpenAsync(_factory, id);
+        using var session = await Session.OpenAsync(Factory, id);
         return session.Order;
     }
 
     private static OrderItemInput SameProduct(int quantity) =>
         new(new ProductId(ProductId), new ProductVariantId(VariantId), "Keyboard", "kb-01", Money.Create(100m, "IRR"), Quantity.Create(quantity));
 
-    [PostgresFact]
+    [Fact]
     public async Task Two_contexts_changing_the_order_the_second_gets_a_concurrency_exception()
     {
         var id = await PlaceOrderAsync();
-        using var first = await Session.OpenAsync(_factory, id);
-        using var second = await Session.OpenAsync(_factory, id);
+        using var first = await Session.OpenAsync(Factory, id);
+        using var second = await Session.OpenAsync(Factory, id);
 
         first.Order.Confirm();
         await first.SaveAsync();
@@ -95,12 +89,12 @@ public class OrderConcurrencyPostgresTests
         Assert.Equal(2, reloaded.Version);
     }
 
-    [PostgresFact]
+    [Fact]
     public async Task Item_only_change_is_rejected_when_the_order_changed_concurrently()
     {
         var id = await PlaceOrderAsync();
-        using var first = await Session.OpenAsync(_factory, id);
-        using var second = await Session.OpenAsync(_factory, id);
+        using var first = await Session.OpenAsync(Factory, id);
+        using var second = await Session.OpenAsync(Factory, id);
 
         first.Order.Confirm();
         await first.SaveAsync();
@@ -114,12 +108,12 @@ public class OrderConcurrencyPostgresTests
         Assert.Equal(1, reloaded.Items.Single().Quantity.Value);
     }
 
-    [PostgresFact]
+    [Fact]
     public async Task Order_change_is_rejected_after_a_concurrent_item_only_change()
     {
         var id = await PlaceOrderAsync();
-        using var first = await Session.OpenAsync(_factory, id);
-        using var second = await Session.OpenAsync(_factory, id);
+        using var first = await Session.OpenAsync(Factory, id);
+        using var second = await Session.OpenAsync(Factory, id);
 
         first.ChangeOnlyTheItem(quantity: 3);
         await first.SaveAsync();
@@ -133,12 +127,12 @@ public class OrderConcurrencyPostgresTests
         Assert.Equal(2, reloaded.Version);
     }
 
-    [PostgresFact]
+    [Fact]
     public async Task Two_concurrent_item_only_changes_the_second_gets_a_concurrency_exception()
     {
         var id = await PlaceOrderAsync();
-        using var first = await Session.OpenAsync(_factory, id);
-        using var second = await Session.OpenAsync(_factory, id);
+        using var first = await Session.OpenAsync(Factory, id);
+        using var second = await Session.OpenAsync(Factory, id);
 
         first.ChangeOnlyTheItem(quantity: 4);
         await first.SaveAsync();
@@ -149,12 +143,12 @@ public class OrderConcurrencyPostgresTests
         Assert.Equal(4, (await ReloadAsync(id)).Items.Single().Quantity.Value);
     }
 
-    [PostgresFact]
+    [Fact]
     public async Task Two_concurrent_AddItem_calls_do_not_lose_an_update()
     {
         var id = await PlaceOrderAsync();
-        using var first = await Session.OpenAsync(_factory, id);
-        using var second = await Session.OpenAsync(_factory, id);
+        using var first = await Session.OpenAsync(Factory, id);
+        using var second = await Session.OpenAsync(Factory, id);
 
         first.Order.AddItem(SameProduct(quantity: 2));     // 1 + 2
         await first.SaveAsync();
@@ -168,7 +162,7 @@ public class OrderConcurrencyPostgresTests
         Assert.Equal(2, reloaded.Version);
     }
 
-    [PostgresTheory]
+    [Theory]
     [InlineData(OrderStatus.Pending, true)]
     [InlineData(OrderStatus.Confirmed, true)]
     [InlineData(OrderStatus.Shipped, false)]
@@ -179,14 +173,14 @@ public class OrderConcurrencyPostgresTests
     public async Task Order_loaded_by_any_path_behaves_according_to_its_persisted_status(OrderStatus status, bool canBeCancelled)
     {
         var id = await PlaceOrderAsync();
-        using (var scope = _factory.Services.CreateScope())
+        using (var scope = Factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<OrderingDbContext>();
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"""UPDATE "Ordering"."Orders" SET "Status" = {status.ToString()} WHERE "Id" = {id.Value}""");
         }
 
-        using var loadScope = _factory.Services.CreateScope();
+        using var loadScope = Factory.Services.CreateScope();
         var context = loadScope.ServiceProvider.GetRequiredService<OrderingDbContext>();
 
         var loadPaths = new (string Path, Order Order)[]

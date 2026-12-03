@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Ordering.DataAccess.Tests" />
+    <InternalsVisibleTo Include="Ordering.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>
