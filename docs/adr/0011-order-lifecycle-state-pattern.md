@@ -1,6 +1,6 @@
 # ADR-0011: مدل‌سازی چرخه عمر سفارش با State Pattern
 
-**وضعیت:** Accepted
+**وضعیت:** Accepted — با **Amendment 1** (2026-12-03، انتهای همین سند): مکانیزم بازسازی State تغییر کرد؛ خودِ State Pattern همچنان برقرار است.
 **تاریخ:** 2026-11-20 (بازسازی‌شده در 2026-11-29)
 **تصمیم‌گیرنده:** مالک پروژه
 
@@ -34,3 +34,61 @@
 - [x] Stateهای Pending، Confirmed، Cancelled، Rejected، Shipped، Completed و تست انتقال‌ها
 - [ ] Stateهای مربوط به Saga (رزرو موجودی و پرداخت) همراه با ADR Saga
 - [ ] (اختیاری) بازسازی خودکار State با EF materialization interceptor به‌جای صدا زدن دستی در Repository
+
+---
+
+## Amendment 1 (2026-12-03): بازسازی Lazy State از Status
+
+**وضعیت:** Accepted
+**تصمیم‌گیرنده:** مالک پروژه
+**مرجع:** [فاز 1 / T1](../plans/phase-1.md) (آیتم 1.9 در [ROADMAP](../ROADMAP.md))
+**دامنه:** فقط بند آخر «تصمیم» (بازسازی State پس از بارگذاری) و پیامدهای مرتبط با آن. تصمیم اصلی (State Pattern، کلاس State به ازای هر وضعیت، `SetState`) تغییری نکرده است.
+
+### زمینه
+در نسخه اولیه، EF سفارش را با سازنده بدون پارامتر می‌ساخت. فیلد `_state` با مقدار پیش‌فرض `PendingOrderState` پر می‌شد و فقط `OrderRepository.GetByIdAsync` با `RestoreState(Status)` آن را اصلاح می‌کرد. این طراحی سه مشکل داشت:
+- **هر مسیر بارگذاری دیگر State غلط می‌داد.** Query مستقیم روی `DbSet`، `AsNoTracking`، بارگذاری بدون Repository یا در Query handlerهای آینده (T5) سفارش را با رفتار Pending برمی‌گرداند، بدون هیچ خطایی. مثلاً سفارش لغوشده دوباره قابل تأیید بود.
+- **درستی Domain به زیرساخت وابسته بود.** قانون Domain («رفتار سفارش تابع وضعیت آن است») فقط وقتی برقرار بود که لایه Persistence یادش بماند یک متد را صدا بزند.
+- **`RestoreState` عمومی بود.** هر کدی می‌توانست `_state` را جدا از `Status` تغییر دهد و این دو را ناهماهنگ کند. Annotation `OrderStateRestoration` در EF هم هیچ اثری نداشت و فقط این تصور را ایجاد می‌کرد که بازسازی خودکار است.
+
+### تصمیم (جایگزین بند آخر «تصمیم»)
+- `Status` تنها منبع حقیقت وضعیت است و تنها چیزی است که ذخیره می‌شود.
+- شیء State **داخل خود Aggregate و به‌صورت Lazy** از `Status` ساخته می‌شود:
+  ```csharp
+  private OrderState? _state;                                          // Map نمی‌شود
+  private OrderState State => _state ??= OrderState.From(Status);
+  ```
+  همه رفتارها (`AddItem`، `Confirm`، `Cancel`، `Reject`) از `State` استفاده می‌کنند.
+- نگاشت `OrderStatus` به کلاس State در `OrderState.From` (`internal`) متمرکز است.
+- `Order.RestoreState` و Annotation `OrderStateRestoration` حذف شدند. Repository دیگر هیچ مسئولیتی درباره State ندارد.
+- انتقال وضعیت فقط با `Order.SetState` (`internal`) انجام می‌شود که `_state` و `Status` را با هم تغییر می‌دهد (بدون تغییر نسبت به تصمیم اصلی).
+
+### گزینه‌های بررسی‌شده
+
+| گزینه | پیچیدگی | مزایا | معایب |
+|---|---|---|---|
+| **(الف) مشتق‌کردن Lazy داخل Aggregate (انتخاب‌شده)** | کم | صفر وابستگی به زیرساخت؛ هر مسیر بارگذاری (Tracking، NoTracking، با یا بدون `Include`) درست کار می‌کند؛ Domain خودکفا است و با تست واحد خالص قابل آزمون | یک Indirection کوچک (`State` به‌جای `_state`)؛ ساخت State در اولین فراخوانی |
+| (ب) `IMaterializationInterceptor` در EF | متوسط | خودکار برای همه Queryها؛ Aggregate دست نمی‌خورد | قانون Domain به EF گره می‌خورد (در تضاد با [ADR-0003](0003-clean-architecture-layering.md))؛ هر Provider یا مسیر غیر EF (مثلاً Dapper در Read side) دوباره باید آن را پیاده کند؛ تست آن به EF نیاز دارد |
+| (ج) نگه‌داشتن `RestoreState` در Repository | خیلی کم | بدون تغییر | همان باگ ساکت برای هر مسیر بارگذاری دیگر؛ وابستگی Domain به نظم فراخواننده |
+
+### پیامدها
+- **آسان‌تر:**
+  - Query handlerها (T5) و هر کد آینده می‌توانند سفارش را از هر مسیری بارگذاری کنند، بدون دانستن چیزی درباره State.
+  - راهی برای ناهماهنگ کردن `_state` و `Status` از بیرون Aggregate باقی نمانده است.
+- **تغییر رفتار برای وضعیت‌های بدون کلاس State** (`StockReserved`، `AwaitingPayment`، `PaymentSuccess`، `PaymentFailed`، `StockFailed`):
+  - قبلاً **بارگذاری** سفارش در Repository خطا می‌داد. حالا بارگذاری موفق است و `DomainException` («Unsupported order status») فقط هنگام اجرای **یک رفتار** رخ می‌دهد.
+  - مسیرهای فقط‌خواندنی (نمایش سفارش) برای این وضعیت‌ها کار می‌کنند. بند «بازبینی» تصمیم اصلی همچنان معتبر است: این Stateها باید قبل از اینکه Saga این وضعیت‌ها را بنویسد اضافه شوند (فاز 4).
+- **قاعده جدید:** کد Domain نباید `_state` را مستقیم بخواند یا بنویسد (به‌جز `SetState`). همیشه از `State` استفاده می‌شود.
+- **منسوخ:** بند «سخت‌تر» تصمیم اصلی («فراموش کردن `RestoreState`…») دیگر صدق نمی‌کند. اقدام «(اختیاری) بازسازی خودکار State با EF materialization interceptor» هم کنار گذاشته شد (گزینه ب بالا).
+
+### اعتبارسنجی
+- **Domain:** سفارش دقیقاً به روش EF ساخته می‌شود (سازنده خصوصی و Setter خصوصی `Status`، بدون Repository) و همه ۲۴ ترکیب وضعیت × عملیات و ۵ وضعیت Saga تست می‌شوند (`MaterializedOrderStateTests`).
+- **PostgreSQL واقعی:** بارگذاری با هر وضعیت از سه مسیر (Repository، Query بدون `Include`، `AsNoTracking` با `Include`) و بررسی رفتار (`OrderConcurrencyPostgresTests`).
+
+### مرتبط (خارج از دامنه این ADR)
+در همان Task، Optimistic concurrency با `Order.Version` و افزایش آن برای هر تغییر در Aggregate اضافه شد.
+چون `AggregateRoot` در Framework خاصیت `Version` ندارد، فعلاً در `Order` تعریف شده است. اگر به Framework منتقل شود (پیشنهاد: Framework 1.1.0)، آن تصمیم ADR جداگانه می‌گیرد.
+
+### اقدامات
+- [x] `OrderState.From` و `State` Lazy در `Order`؛ حذف `RestoreState` و `OrderStateRestoration`
+- [x] تست بارگذاری با هر وضعیت (Domain و PostgreSQL)
+- [ ] Stateهای Saga (بدون تغییر نسبت به تصمیم اصلی، فاز 4)

@@ -1,7 +1,7 @@
 # CLAUDE.md — SalesPlatform
 
 Long-term learning project: an e-commerce platform built with DDD, Clean Architecture, CQRS and microservices on .NET 10.
-Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECKPOINT.md); the reasoning behind settled decisions is in [docs/adr/](docs/adr/README.md) — read both first and do not re-litigate settled design choices. A new architectural decision gets a new ADR (copy `docs/adr/0000-template.md`, written in Persian) before it is implemented; a changed decision supersedes the old ADR instead of editing it.
+Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECKPOINT.md); the reasoning behind settled decisions is in [docs/adr/](docs/adr/README.md) — read both first and do not re-litigate settled design choices. A new architectural decision gets a new ADR (copy `docs/adr/0000-template.md`, written in Persian) before it is implemented; a changed decision supersedes the old ADR instead of editing it. If the core decision stands and only an implementation detail changes, append a dated `## Amendment N` section instead (rules in `docs/adr/README.md`; example: ADR-0011).
 
 **Talk to the user in Persian.** Code, identifiers and commit messages are English. User-facing validation messages (FluentValidation) are Persian; `DomainException` messages are English.
 
@@ -26,7 +26,7 @@ Dependency direction: WebApi → DataAccess → ApplicationService → Domain. D
 
 ## In-house framework (NuGet, `nuget-local/`)
 Do not re-implement these; build on them. **Source:** `D:\Framework\Framework` (separate git repo, github.com/akoo-kurdnejad/Framework; projects under `src/`, packed as version 1.0.0).
-- **Framework.Domain** (`FrameworkDomainLibrary`): `Entity<TId>`, `AggregateRoot<TId>` (`RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `Version`), `ValueObject` (`GetEqualityComponents`), `Id<T>`, `IDomainEvent`/`DomainEvent` (`EventId`, `OccurredOnUtc`), `IBusinessRule`, `BusinessRuleGuard`, `BusinessRuleValidationException`, `DomainException`.
+- **Framework.Domain** (`FrameworkDomainLibrary`): `Entity<TId>`, `AggregateRoot<TId>` (`RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `SequenceNumber` — **no `Version`**; `Order.Version` is defined in the Ordering domain), `ValueObject` (`GetEqualityComponents`), `Id<T>`, `IDomainEvent`/`DomainEvent` (`EventId`, `OccurredOnUtc`), `IBusinessRule`, `BusinessRuleGuard`, `BusinessRuleValidationException`, `DomainException`.
 - **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`.
 - To update them: pack the new version, drop the `.nupkg` in `nuget-local/`, bump the version in `Directory.Packages.props`.
 
@@ -34,7 +34,8 @@ Do not re-implement these; build on them. **Source:** `D:\Framework\Framework` (
 - **Central package management**: versions only in `Directory.Packages.props`; `<PackageReference Include="X" />` without `Version` in csproj.
 - Shared MSBuild defaults (TFM, nullable, analyzers) in `Directory.Build.props`. `Ordering.Domain` uses `<Nullable>annotations</Nullable>`.
 - Aggregates: private ctor for EF + private ctor with invariants + static `Create(...)` factory. Strongly-typed ids (`OrderId : Id<Guid>`). Invariant failures throw `Ordering.Domain.Models.Orders.Exception.DomainException`.
-- Order lifecycle uses the State pattern (`Models/Orders/States`); persisted as `Status` string, restored via `Order.RestoreState` in the repository.
+- Order lifecycle uses the State pattern (`Models/Orders/States`); only `Status` is persisted. The state object is derived lazily inside `Order` (`State => _state ??= OrderState.From(Status)`, `_state` unmapped), so every load path works without help from the repository.
+- Optimistic concurrency: `Order.Version` (`long`) is an EF concurrency token. `AggregateVersionInterceptor` bumps the root's `Version` whenever any entity of the aggregate changes (root, item, owned type), walking foreign keys up to the `IAggregateRoot`; new aggregates get `Version = 1`. Any new aggregate root gets the same treatment by having a `long Version` property configured with `IsConcurrencyToken()`.
 - Application DTOs never enter the domain: handlers map DTO → value objects → `OrderItemInput`.
 - Handlers are registered by assembly scan in `OrderingApplicationModule`; validation is a generic Autofac decorator (`ValidationCommandHandlerDecorator`).
 - Domain events are written to `OutboxMessages` in the same transaction by `OutboxDomainEventInterceptor` (on `SaveChanges`).
@@ -75,9 +76,12 @@ dotnet ef database update      -p src/Services/Ordering/Infrastructure/Ordering.
 - **Owned types can't share an instance**: never assign the same `Address`/`Money` object to two owned navigations (EF throws on `Add`). `Order.Create` copies the shipping address for billing via `Address.Copy()`.
 - Order lifecycle changes go through `_state` (`OrderState` subclasses); `Order.SetState` updates both `_state` and `Status`. New mutating behaviour = new virtual on `OrderState` + override in the states that allow it.
 - Outbox rows use the domain event's `EventId` as `Id` and type `FullName` as `EventType` (consumers deduplicate on `Id`).
+- **EF only checks the row it updates**: a change to an `OrderItem` or owned type alone leaves the `Order` row `Unchanged`, so without the version bump two concurrent item changes would not conflict. `SaveChangesInterceptor.SavingChanges` runs *before* EF's own `DetectChanges` — call `ChangeTracker.DetectChanges()` first when an interceptor inspects entity states.
+- PostgreSQL test classes share one database: put them in `[Collection(PostgresCollection.Name)]`, call `EnsureDatabaseAsync()`, and assert only on rows the test created.
 
 ## Open items
 - No HTTP endpoint / command dispatch yet: `Controllers/` is empty and `ICommandBus` (`AutofacCommandBus`) is not registered. No exception→ProblemDetails mapping yet (`ValidationException`/`DomainException` would surface as 500).
-- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; `RestoreState` throws for them. Add states before the saga writes these statuses.
+- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load fine, but any behaviour throws (`OrderState.From`). Add states before the saga writes these statuses.
+- `DbUpdateConcurrencyException` is not mapped to HTTP 409 yet (phase 1 / T3).
 - No outbox publisher (background worker) yet — rows accumulate in `Ordering.OutboxMessages`.
 - The old DB password is in git history — rotate it in Postgres and update user-secrets.

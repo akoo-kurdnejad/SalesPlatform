@@ -17,7 +17,7 @@
 | [0008](0008-postgresql-efcore-database-per-service.md) | PostgreSQL + EF Core، دیتابیس جدا برای هر سرویس | Accepted | Checkpoint + کد |
 | [0009](0009-transactional-outbox-inbox.md) | Transactional Outbox / Inbox برای رویدادها | Accepted (Outbox نوشتن) / Proposed (انتشار، Inbox) | Checkpoint + کد |
 | [0010](0010-autofac-di-container.md) | Autofac به‌عنوان DI Container | Accepted | کد |
-| [0011](0011-order-lifecycle-state-pattern.md) | مدل‌سازی چرخه عمر سفارش با State Pattern | Accepted | کد |
+| [0011](0011-order-lifecycle-state-pattern.md) | مدل‌سازی چرخه عمر سفارش با State Pattern | Accepted + Amendment 1 (2026-12-03: بازسازی Lazy State) | کد |
 
 ## ADRهای آینده (هنوز تصمیم‌گیری نشده)
 در Checkpoint به‌عنوان **هدف یادگیری** آمده‌اند، اما هنوز تصمیم مشخصی درباره‌شان گرفته نشده است. هر کدام هنگام شروع پیاده‌سازی یک ADR می‌گیرد:
@@ -32,5 +32,9 @@
 
 ## قواعد
 - شماره‌ها ترتیبی و تغییرناپذیرند. ADR پذیرفته‌شده ویرایش محتوایی نمی‌شود؛ برای تغییر تصمیم، ADR جدید بنویسید و قبلی را `Superseded by ADR-XXXX` کنید.
+- **Amendment** فقط وقتی کافی است که **تصمیم اصلی برقرار بماند** و فقط جزئیات پیاده‌سازی یا یکی از بندهای آن عوض شود (مثال: ADR-0011، که State Pattern ماند و مکانیزم بازسازی State عوض شد).
+  - متن اصلی دست نمی‌خورد. یک بخش `## Amendment N (تاریخ): عنوان` به انتهای سند اضافه می‌شود، با زمینه، تصمیم جایگزین، گزینه‌ها، پیامدها و اعتبارسنجی.
+  - خط «وضعیت» به آن اشاره می‌کند و ستون وضعیت این فهرست هم به‌روز می‌شود.
+  - اگر خودِ تصمیم عوض شود، ADR جدید لازم است، نه Amendment.
 - قالب: [`0000-template.md`](0000-template.md).
 - وضعیت‌ها: `Proposed` → `Accepted` → (`Deprecated` | `Superseded`).

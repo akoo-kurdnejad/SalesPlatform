@@ -4,7 +4,7 @@
 
 - **Last Updated:** 2026-12-03
 - **Active Bounded Context:** `Ordering`
-- **Current Phase:** فاز 0 (Housekeeping) انجام شده، به‌جز 0.2 (Rotate پسورد) ← **قدم بعدی: فاز 1، تکمیل Vertical Slice سرویس Ordering** ([ROADMAP](ROADMAP.md))
+- **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)). **T1 (State + Concurrency)** پیاده‌سازی شده روی Branch `feature/phase1-t1-state-concurrency` و منتظر Review و Commit مالک پروژه است ← بعدی: **T2** (Testcontainers + Architecture tests). فاز 0 کامل است، به‌جز 0.2 (Rotate پسورد).
 - **CI:** سبز روی `master` ([GitHub Actions](https://github.com/akoo-kurdnejad/SalesPlatform/actions))
 - **Tech Stack:** .NET 10، EF Core 10 (`Npgsql`)، PostgreSQL 15 (Docker Desktop)، Autofac، FluentValidation، xUnit — DDD / Clean Architecture / CQRS
 
@@ -120,7 +120,9 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 ### قراردادهای کلیدی
 - **Aggregate:** سازنده `private` + Factory `Create(...)` با چک Invariantها؛ شناسه‌های قوی (`OrderId : Id<Guid>`)؛ نقض Invariant ← `DomainException` با پیام انگلیسی ([ADR-0004](adr/0004-ddd-tactical-patterns.md)).
 - **CQRS:** Command ← Handler ← Repository/Aggregate ← `IUnitOfWork`. اعتبارسنجی با Decorator عمومی Autofac (FluentValidation، پیام فارسی) ([ADR-0006](adr/0006-cqrs-command-query-handlers.md)، [ADR-0010](adr/0010-autofac-di-container.md)).
-- **چرخه عمر سفارش:** State Pattern. `Status` ذخیره و `_state` با `RestoreState` بازسازی می‌شود ([ADR-0011](adr/0011-order-lifecycle-state-pattern.md)).
+- **چرخه عمر سفارش:** State Pattern ([ADR-0011](adr/0011-order-lifecycle-state-pattern.md) + Amendment 1). فقط `Status` ذخیره می‌شود. شیء State داخل `Order` به‌صورت Lazy از آن ساخته می‌شود (`State => _state ??= OrderState.From(Status)`)، پس هر مسیر بارگذاری بدون کمک Repository درست کار می‌کند.
+- **Optimistic concurrency:** `Order.Version` (`long`) یک Concurrency token است. `AggregateVersionInterceptor` با تغییر **هر** جزء Aggregate (ریشه، آیتم یا Owned type) نسخه ریشه را یکی زیاد می‌کند. سفارش جدید نسخه 1 می‌گیرد و Conflict به `DbUpdateConcurrencyException` منجر می‌شود.
+  `Version` در `Order` تعریف شده، نه در Framework، چون `AggregateRoot` در Framework اصلاً `Version` ندارد (فقط `SequenceNumber`).
 - **رویدادها:** Interceptor در `SaveChanges`، Domain eventها را در همان تراکنش در `OutboxMessages` ذخیره می‌کند. `Id` = `EventId` و `EventType` = `FullName` ([ADR-0009](adr/0009-transactional-outbox-inbox.md)).
 - **دیتابیس:** Schema `Ordering`، پول `numeric(18,2)`، زمان `timestamptz`، Payload `jsonb`، Owned typeها `NOT NULL`.
 - **زمان:** `TimeProvider` تزریق می‌شود؛ `DateTime.UtcNow` در Domain/Application ممنوع.
@@ -144,13 +146,17 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - [x] `OrderingDbContext`، Configurationها، `OrderRepository`، `UnitOfWork`
 - [x] Outbox/Inbox: جدول‌ها و `OutboxDomainEventInterceptor` (ثبت‌شده در DI)
 - [x] Migrationها: `initial`، `add_outbox_inbox`، `RequiredOwnedColumnsAndProvince` — هر سه روی `Ordering_DB` اعمال شده‌اند
+- [x] **فاز 1 / T1** (Branch، Commit‌نشده): بازسازی Lazy State، حذف `RestoreState` و Annotation بی‌اثر `OrderStateRestoration`، Optimistic concurrency با `Version` + `AggregateVersionInterceptor`.
+  Migration `AddOrderVersionConcurrencyToken` (`ADD "Version" bigint NOT NULL DEFAULT 0`) روی `Ordering_DB` اعمال شده است (2026-12-03). هر چهار Migration اعمال شده‌اند.
+  توجه: کد این Migration هنوز فقط روی Branch است؛ اگر Branch کنار گذاشته شود، باید با `dotnet ef database update RequiredOwnedColumnsAndProvince` برگردانده شود.
 
 ### Ordering — WebApi / زیرساخت توسعه
 - [x] Host با Autofac، Health check PostgreSQL (`/health`)، OpenAPI، اجرای Migration در Development
 - [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` + `nuget-local/`
 - [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
 - [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`ea353fd` build، `b329fa1` fix، `c232e09` test، `2e0683d` docs). هر Commit جداگانه build و تست شده است.
-- [x] تست‌ها: ۴۵ تست (Domain، Validator، EF round-trip، Composition root، Integration روی Postgres واقعی — اختیاری با `ORDERING_TEST_CONNECTION`)
+- [x] تست‌ها: ۹۴ تست. Domain ۵۸ (شامل همه ترکیب‌های وضعیت × عملیات پس از بارگذاری)، Validator ۷، DataAccess ۱۳ (شامل نسخه‌گذاری Aggregate با InMemory)، WebApi ۱۶.
+  از این ۱۶، ۱۳ تست روی Postgres واقعی اجرا می‌شوند (Integration، Conflict هم‌زمان با دو DbContext حتی وقتی فقط آیتم تغییر کند، بارگذاری از هر مسیر). این‌ها اختیاری‌اند و با `ORDERING_TEST_CONNECTION` فعال می‌شوند؛ در CI تا T2 Skip می‌شوند.
 - [x] مستندات: ADR 0001 تا 0011، `ROADMAP.md`، `CLAUDE.md`، `README.md`، تکمیل همین فایل
 
 ---
@@ -159,9 +165,9 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - **Endpoint نداریم:** `Controllers/` خالی است و `ICommandBus` ثبت نشده (فاز 1.1).
 - **خطا به ProblemDetails نگاشت نمی‌شود:** `ValidationException` و `DomainException` الان 500 برمی‌گردانند (فاز 1.2).
 - **Outbox منتشر نمی‌شود:** Worker انتشار وجود ندارد و ردیف‌ها جمع می‌شوند (فاز 2.4). Inbox هنوز استفاده نمی‌شود (فاز 2.5).
-- **Stateهای Saga نداریم:** `StockReserved` / `AwaitingPayment` / `PaymentSuccess` / `PaymentFailed` / `StockFailed` کلاس State ندارند و `RestoreState` برایشان خطا می‌دهد (فاز 4).
-- **بازسازی State:** فقط `OrderRepository.GetByIdAsync` آن را انجام می‌دهد (فاز 1.9).
-- **`SequenceNumber` و `Version`:** Aggregate ذخیره نمی‌شوند. Concurrency هم نداریم (فاز 1.4).
+- **Stateهای Saga نداریم:** `StockReserved` / `AwaitingPayment` / `PaymentSuccess` / `PaymentFailed` / `StockFailed` کلاس State ندارند. سفارش با این وضعیت‌ها بارگذاری می‌شود، اما هر رفتاری روی آن خطا می‌دهد (فاز 4).
+- **Conflict هنوز به 409 نگاشت نمی‌شود:** `DbUpdateConcurrencyException` فعلاً 500 است (فاز 1 / T3).
+- **`SequenceNumber` (Framework):** ذخیره نمی‌شود و پس از بارگذاری از صفر شروع می‌شود. پیشنهاد: انتقال `Version` به `AggregateRoot` در Framework 1.1.0 و تصمیم درباره `SequenceNumber` در همان نسخه.
 - **امنیت:** قیمت و نام کالا از Request می‌آیند و Endpoint تا ساخت Basket/Pricing «داخلی» است.
 - **امنیت:** پسورد قدیمی Postgres در تاریخچه git ریپوی **عمومی** است و باید Rotate شود (فاز 0.2).
 
@@ -171,7 +177,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
 1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ⏳ **باقی‌مانده: 0.2، Rotate پسورد Postgres** (کار مالک پروژه؛ ریپو عمومی است).
-2. **فاز 1 (قدم بعدی):** `POST /api/orders` با `ICommandBus`، ProblemDetails، Idempotency-Key، Query side، Cancel/Confirm، Observability پایه، Testcontainers، Architecture tests.
+2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency (در انتظار Review/Commit) ← **T2** Testcontainers + Architecture tests ← T3 `POST /api/orders` + ProblemDetails ← T4 Idempotency ← T5 Query و Cancel/Confirm ← T6 Observability.
 
 ---
 
