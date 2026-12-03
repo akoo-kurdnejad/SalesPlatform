@@ -4,7 +4,8 @@
 
 - **Last Updated:** 2026-12-03
 - **Active Bounded Context:** `Ordering`
-- **Current Phase:** فاز 0 — Housekeeping ([ROADMAP](ROADMAP.md)) ← سپس فاز 1: تکمیل Vertical Slice سرویس Ordering
+- **Current Phase:** فاز 0 (Housekeeping) انجام شده، به‌جز 0.2 (Rotate پسورد) ← **قدم بعدی: فاز 1، تکمیل Vertical Slice سرویس Ordering** ([ROADMAP](ROADMAP.md))
+- **CI:** سبز روی `master` ([GitHub Actions](https://github.com/akoo-kurdnejad/SalesPlatform/actions))
 - **Tech Stack:** .NET 10، EF Core 10 (`Npgsql`)، PostgreSQL 15 (Docker Desktop)، Autofac، FluentValidation، xUnit — DDD / Clean Architecture / CQRS
 
 ---
@@ -147,9 +148,10 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 ### Ordering — WebApi / زیرساخت توسعه
 - [x] Host با Autofac، Health check PostgreSQL (`/health`)، OpenAPI، اجرای Migration در Development
 - [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` + `nuget-local/`
-- [x] CI در GitHub Actions (restore / build / test)، `dotnet-ef` به‌عنوان Local tool
+- [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
+- [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`ea353fd` build، `b329fa1` fix، `c232e09` test، `2e0683d` docs). هر Commit جداگانه build و تست شده است.
 - [x] تست‌ها: ۴۵ تست (Domain، Validator، EF round-trip، Composition root، Integration روی Postgres واقعی — اختیاری با `ORDERING_TEST_CONNECTION`)
-- [x] مستندات: ADR 0001 تا 0011، `ROADMAP.md`، `CLAUDE.md`، `README.md`
+- [x] مستندات: ADR 0001 تا 0011، `ROADMAP.md`، `CLAUDE.md`، `README.md`، تکمیل همین فایل
 
 ---
 
@@ -168,7 +170,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 ## فاز فعال و قدم بعدی
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
-1. **فاز 0 (Housekeeping):** Commit منطقی تغییرات، Rotate پسورد، CI سبز، به‌روزرسانی همین فایل.
+1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ⏳ **باقی‌مانده: 0.2، Rotate پسورد Postgres** (کار مالک پروژه؛ ریپو عمومی است).
 2. **فاز 1 (قدم بعدی):** `POST /api/orders` با `ICommandBus`، ProblemDetails، Idempotency-Key، Query side، Cancel/Confirm، Observability پایه، Testcontainers، Architecture tests.
 
 ---
