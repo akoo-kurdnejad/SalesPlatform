@@ -15,6 +15,19 @@
 
 > شماره ADRها ترتیبی‌اند؛ ADR Broker در فاز 2 شماره بعدی آزاد (احتمالاً 0014) را می‌گیرد.
 
+## آزمایش Spec Kit (Spec-Driven Development) — تصمیم 2026-12-03
+
+- **دامنه:** T3 و T4 (ثبت سفارش از HTTP + Idempotency) با [GitHub Spec Kit](https://github.github.com/spec-kit/) انجام می‌شوند. T1 و T2 و T5 و T6 با روش فعلی.
+- **چرا این دو:** رفتار بیزنسی و معیار پذیرش روشن دارند؛ Taskهای زیرساختی (T2، T6) برای SDD فقط تشریفات‌اند.
+- **قواعد:**
+  - `constitution` کوتاه است و به `CLAUDE.md` و ADRها **ارجاع** می‌دهد، محتوای آن‌ها را تکرار نمی‌کند (یک منبع حقیقت).
+  - `spec.md` فقط «چه» و «چرا» (رفتار و معیار پذیرش)؛ «چطور» در `plan.md` و ADR.
+  - Spec و Plan قبل از `tasks` در چت برنامه‌ریزی Review می‌شوند؛ `analyze` قبل از `implement` اجرا می‌شود.
+  - `implement` گروه‌به‌گروه اجرا می‌شود، نه یکجا، تا Diff قابل Review بماند. Git workflow پروژه (Branch برای هر Task، بدون Commit) برقرار است.
+  - نسخه Spec Kit Pin می‌شود.
+- **ارزیابی بعد از T4:** اگر کیفیت یا سرعت بهتر شد، برای فاز 3 (Catalog/Inventory) ادامه و تصمیم در یک ADR ثبت می‌شود؛ وگرنه کنار گذاشته می‌شود.
+- **راه‌اندازی (بعد از Merge شدن T2):** نصب CLI، `specify init` روی ریپوی موجود طبق راهنمای «Adopting Spec Kit in an Existing Project»، سپس `constitution`.
+
 ---
 
 ## T1 — درستی مدل: State و Concurrency
