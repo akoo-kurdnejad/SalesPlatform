@@ -2,7 +2,7 @@
 
 namespace Framework.Domain.Rules
 {
-    public sealed class BusinessRuleValidationException: DomainException
+    public sealed class BusinessRuleValidationException : DomainException
     {
         public BusinessRuleValidationException(IBusinessRule brokenRule)
             : base(brokenRule.Message)

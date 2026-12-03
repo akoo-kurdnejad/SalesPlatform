@@ -1,6 +1,8 @@
-﻿using Autofac;
+﻿using System.Reflection;
+using Autofac;
+using FluentValidation;
 using Framework.Application.Commands;
-using System.Reflection;
+using Framework.Application.Validation;
 using Module = Autofac.Module;
 
 namespace Framework.Application.Autofac
@@ -30,6 +32,15 @@ namespace Framework.Application.Autofac
                 .AsClosedTypesOf(typeof(ICommandHandler<,>))
                 .AsImplementedInterfaces()
                 .InstancePerLifetimeScope();
+
+            builder
+                .RegisterAssemblyTypes(_applicationAssembly)
+                .AsClosedTypesOf(typeof(IValidator<>))
+                .InstancePerLifetimeScope();
+
+            // Every command handler is wrapped: validation runs before the handler.
+            builder.RegisterGenericDecorator(typeof(ValidationCommandHandlerDecorator<>), typeof(ICommandHandler<>));
+            builder.RegisterGenericDecorator(typeof(ValidationCommandHandlerDecorator<,>), typeof(ICommandHandler<,>));
         }
     }
 }

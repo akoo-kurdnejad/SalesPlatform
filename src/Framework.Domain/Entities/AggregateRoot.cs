@@ -22,8 +22,7 @@ namespace Framework.Domain.Entities
 
         protected void SetSequenceNumber(long sequenceNumber)
         {
-            if (sequenceNumber < 0)
-                throw new ArgumentOutOfRangeException(nameof(sequenceNumber));
+            ArgumentOutOfRangeException.ThrowIfNegative(sequenceNumber);
 
             _sequenceNumber = sequenceNumber;
         }

@@ -1,24 +1,14 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
-	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Nullable>enable</Nullable>
+  <PropertyGroup>
+    <PackageId>FrameworkMessagingAbstractions</PackageId>
+  </PropertyGroup>
 
-		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-
-		<PackageId>FrameworkMessagingAbstractions</PackageId>
-		<Version>1.0.0</Version>
-		<Authors>Akoo.Kurdnejad</Authors>
-		<Company>MyCompany</Company>
-		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-	</PropertyGroup>
-
-	<ItemGroup>
-	  <Folder Include="Events\" />
-	  <Folder Include="Messages\" />
-	  <Folder Include="Consuming\" />
-	  <Folder Include="Publishing\" />
-	</ItemGroup>
+  <ItemGroup>
+    <Folder Include="Events\" />
+    <Folder Include="Messages\" />
+    <Folder Include="Consuming\" />
+    <Folder Include="Publishing\" />
+  </ItemGroup>
 
 </Project>
