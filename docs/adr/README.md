@@ -1,0 +1,36 @@
+# Architecture Decision Records (ADR)
+
+این پوشه تصمیم‌های معماری SalesPlatform را ثبت می‌کند: **چه چیزی** تصمیم گرفته شد، **چرا**، و **چه پیامدی** دارد.
+منبع اولیه: [`docs/CHECKPOINT.md`](../CHECKPOINT.md) (تصمیم‌های اعلام‌شده) + کد موجود (تصمیم‌هایی که عملاً پیاده‌سازی شده‌اند).
+
+## فهرست
+
+| # | عنوان | وضعیت | منبع |
+|---|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | ثبت تصمیم‌های معماری با ADR | Accepted | — |
+| [0002](0002-microservices-by-bounded-context.md) | معماری Microservices بر اساس Bounded Context | Accepted | Checkpoint |
+| [0003](0003-clean-architecture-layering.md) | لایه‌بندی Clean Architecture در هر سرویس | Accepted | Checkpoint + کد |
+| [0004](0004-ddd-tactical-patterns.md) | الگوهای تاکتیکی DDD در لایه Domain | Accepted | Checkpoint + کد |
+| [0005](0005-in-house-framework-as-shared-kernel.md) | Framework اختصاصی به‌عنوان Shared Kernel (NuGet) | Accepted | Checkpoint + کد |
+| [0006](0006-cqrs-command-query-handlers.md) | CQRS با Command/Query Handler و Bus | Accepted | Checkpoint + کد |
+| [0007](0007-dtos-never-enter-domain.md) | DTOها وارد Domain نمی‌شوند | Accepted | Checkpoint |
+| [0008](0008-postgresql-efcore-database-per-service.md) | PostgreSQL + EF Core، دیتابیس جدا برای هر سرویس | Accepted | Checkpoint + کد |
+| [0009](0009-transactional-outbox-inbox.md) | Transactional Outbox / Inbox برای رویدادها | Accepted (Outbox نوشتن) / Proposed (انتشار، Inbox) | Checkpoint + کد |
+| [0010](0010-autofac-di-container.md) | Autofac به‌عنوان DI Container | Accepted | کد |
+| [0011](0011-order-lifecycle-state-pattern.md) | مدل‌سازی چرخه عمر سفارش با State Pattern | Accepted | کد |
+
+## ADRهای آینده (هنوز تصمیم‌گیری نشده)
+در Checkpoint به‌عنوان **هدف یادگیری** آمده‌اند، اما هنوز تصمیم مشخصی درباره‌شان گرفته نشده است. هر کدام هنگام شروع پیاده‌سازی یک ADR می‌گیرد:
+
+- Message broker و قرارداد پیام‌ها بین سرویس‌ها (RabbitMQ — و انتخاب کتابخانه: خام / MassTransit)
+- هماهنگی فرایند سفارش بین سرویس‌ها (Saga: Orchestration یا Choreography)
+- ارتباط همزمان بین سرویس‌ها (REST یا gRPC، و کجا کدام)
+- API Gateway (Ocelot)
+- Cache (Redis) و Read model (MongoDB) — کدام سرویس‌ها و چرا
+- Observability (لاگ ساختاریافته، Metrics، Tracing) و Resilience (Retry، Circuit breaker، Timeout)
+- Identity / احراز هویت و مجوزدهی
+
+## قواعد
+- شماره‌ها ترتیبی و تغییرناپذیرند. ADR پذیرفته‌شده ویرایش محتوایی نمی‌شود؛ برای تغییر تصمیم، ADR جدید بنویسید و قبلی را `Superseded by ADR-XXXX` کنید.
+- قالب: [`0000-template.md`](0000-template.md).
+- وضعیت‌ها: `Proposed` → `Accepted` → (`Deprecated` | `Superseded`).

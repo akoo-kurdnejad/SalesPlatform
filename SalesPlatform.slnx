@@ -2,10 +2,12 @@
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
+    <File Path="CLAUDE.md" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
     <File Path="global.json" />
     <File Path="nuget.config" />
+    <File Path="README.md" />
   </Folder>
   <Folder Name="/.github/">
     <File Path=".github/workflows/ci.yml" />
@@ -13,6 +15,25 @@
   <Folder Name="/deploy/">
     <File Path="deploy/.env.example" />
     <File Path="deploy/docker-compose.yml" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/CHECKPOINT.md" />
+    <File Path="docs/ROADMAP.md" />
+  </Folder>
+  <Folder Name="/docs/adr/">
+    <File Path="docs/adr/README.md" />
+    <File Path="docs/adr/0000-template.md" />
+    <File Path="docs/adr/0001-record-architecture-decisions.md" />
+    <File Path="docs/adr/0002-microservices-by-bounded-context.md" />
+    <File Path="docs/adr/0003-clean-architecture-layering.md" />
+    <File Path="docs/adr/0004-ddd-tactical-patterns.md" />
+    <File Path="docs/adr/0005-in-house-framework-as-shared-kernel.md" />
+    <File Path="docs/adr/0006-cqrs-command-query-handlers.md" />
+    <File Path="docs/adr/0007-dtos-never-enter-domain.md" />
+    <File Path="docs/adr/0008-postgresql-efcore-database-per-service.md" />
+    <File Path="docs/adr/0009-transactional-outbox-inbox.md" />
+    <File Path="docs/adr/0010-autofac-di-container.md" />
+    <File Path="docs/adr/0011-order-lifecycle-state-pattern.md" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Services/" />

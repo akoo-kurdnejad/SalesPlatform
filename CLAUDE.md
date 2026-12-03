@@ -1,0 +1,79 @@
+# CLAUDE.md — SalesPlatform
+
+Long-term learning project: an e-commerce platform built with DDD, Clean Architecture, CQRS and microservices on .NET 10.
+Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECKPOINT.md); the reasoning behind settled decisions is in [docs/adr/](docs/adr/README.md) — read both first and do not re-litigate settled design choices. A new architectural decision gets a new ADR (copy `docs/adr/0000-template.md`, written in Persian) before it is implemented; a changed decision supersedes the old ADR instead of editing it.
+
+**Talk to the user in Persian.** Code, identifiers and commit messages are English. User-facing validation messages (FluentValidation) are Persian; `DomainException` messages are English.
+
+## Current state
+- Only the **Ordering** bounded context exists. Active phase: Application layer (`PlaceOrderCommand`) on top of Domain + EF Core persistence with Outbox/Inbox tables.
+- No HTTP endpoints yet (`Controllers/` is empty), no message broker, no query side.
+
+## Layout
+```
+src/Services/Ordering/
+  ApplicationCore/Ordering.Domain               Aggregates, entities, value objects, domain events, state pattern. No EF/infra refs.
+  ApplicationCore/Ordering.ApplicationService   Commands/handlers/validators, DTOs, IUnitOfWork, Autofac module.
+  Infrastructure/Ordering.DataAccess            EF Core DbContext, configurations, repositories, outbox interceptor, migrations.
+  EndPoints/Ordering.WebApi                     ASP.NET Core host, Autofac container, health checks, OpenAPI.
+tests/Services/Ordering/                        xUnit: *.Domain.Tests (model), *.ApplicationService.Tests (validators),
+                                                *.DataAccess.Tests (DI wiring, outbox, EF round-trip via InMemory),
+                                                *.WebApi.Tests (real host + Autofac container; PostgresIntegrationTests needs ORDERING_TEST_CONNECTION).
+deploy/                                         docker-compose for local infra.
+nuget-local/                                    Vendored in-house Framework.* nupkgs (restore source, see nuget.config).
+```
+Dependency direction: WebApi → DataAccess → ApplicationService → Domain. Domain never references outer layers.
+
+## In-house framework (NuGet, `nuget-local/`)
+Do not re-implement these; build on them. **Source:** `D:\Framework\Framework` (separate git repo, github.com/akoo-kurdnejad/Framework; projects under `src/`, packed as version 1.0.0).
+- **Framework.Domain** (`FrameworkDomainLibrary`): `Entity<TId>`, `AggregateRoot<TId>` (`RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `Version`), `ValueObject` (`GetEqualityComponents`), `Id<T>`, `IDomainEvent`/`DomainEvent` (`EventId`, `OccurredOnUtc`), `IBusinessRule`, `BusinessRuleGuard`, `BusinessRuleValidationException`, `DomainException`.
+- **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`.
+- To update them: pack the new version, drop the `.nupkg` in `nuget-local/`, bump the version in `Directory.Packages.props`.
+
+## Conventions
+- **Central package management**: versions only in `Directory.Packages.props`; `<PackageReference Include="X" />` without `Version` in csproj.
+- Shared MSBuild defaults (TFM, nullable, analyzers) in `Directory.Build.props`. `Ordering.Domain` uses `<Nullable>annotations</Nullable>`.
+- Aggregates: private ctor for EF + private ctor with invariants + static `Create(...)` factory. Strongly-typed ids (`OrderId : Id<Guid>`). Invariant failures throw `Ordering.Domain.Models.Orders.Exception.DomainException`.
+- Order lifecycle uses the State pattern (`Models/Orders/States`); persisted as `Status` string, restored via `Order.RestoreState` in the repository.
+- Application DTOs never enter the domain: handlers map DTO → value objects → `OrderItemInput`.
+- Handlers are registered by assembly scan in `OrderingApplicationModule`; validation is a generic Autofac decorator (`ValidationCommandHandlerDecorator`).
+- Domain events are written to `OutboxMessages` in the same transaction by `OutboxDomainEventInterceptor` (on `SaveChanges`).
+- Time: inject `TimeProvider` (registered as `TimeProvider.System` in `Program.cs`), never `DateTime.Now/UtcNow` in domain/application code.
+- Every new handler/service must resolve from the real container: `Ordering.WebApi.Tests/CompositionRootTests` boots the host without a DB — extend it when adding handlers.
+- Tables in schema `Ordering`; money as `numeric(18,2)`; timestamps `timestamp with time zone`.
+
+## Commands
+Git for Windows: `C:\Program Files\Git\cmd\git.exe` (on PATH; a shell/VS Code started before the install needs a restart to see it).
+
+```powershell
+dotnet build SalesPlatform.slnx
+dotnet test  SalesPlatform.slnx
+# + PostgreSQL integration test (drops/re-creates a *_Tests DB from the migrations; skipped when unset):
+$env:ORDERING_TEST_CONNECTION="Host=localhost;Port=5433;Database=Ordering_DB_Tests;Username=postgres;Password=<pwd>"; dotnet test SalesPlatform.slnx
+dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi        # http://localhost:5278, /health, /openapi/v1.json
+
+# Local Postgres: the user already runs a `postgres` (15-alpine) container on 5433 with Ordering_DB.
+# deploy/docker-compose.yml is for fresh machines only — it would collide on port 5433 here.
+docker compose -f deploy/docker-compose.yml up -d
+
+# EF Core migrations — dotnet-ef is a repo-local tool (dotnet-tools.json); run once per clone:
+dotnet tool restore
+dotnet ef migrations has-pending-model-changes -p src/Services/Ordering/Infrastructure/Ordering.DataAccess -s src/Services/Ordering/EndPoints/Ordering.WebApi
+dotnet ef migrations add <Name> -p src/Services/Ordering/Infrastructure/Ordering.DataAccess -s src/Services/Ordering/EndPoints/Ordering.WebApi -o Migrations
+dotnet ef database update      -p src/Services/Ordering/Infrastructure/Ordering.DataAccess -s src/Services/Ordering/EndPoints/Ordering.WebApi
+```
+- Connection string password is in **user-secrets** (`dotnet user-secrets list --project src/Services/Ordering/EndPoints/Ordering.WebApi`), not in appsettings. Never commit secrets.
+- In Development, migrations run on startup (`DatabaseOptions:ApplyMigrationsOnStartup`).
+- Always review generated migrations before applying (locks, data loss, nullability). Check the SQL with `dotnet ef migrations script <From> <To> ...`.
+- `Ordering.Domain` uses nullable *annotations*: EF Core reads them, so changing `?` on a mapped property changes column nullability → check `has-pending-model-changes`.
+
+## Gotchas learned the hard way
+- **Owned types can't share an instance**: never assign the same `Address`/`Money` object to two owned navigations (EF throws on `Add`). `Order.Create` copies the shipping address for billing via `Address.Copy()`.
+- Order lifecycle changes go through `_state` (`OrderState` subclasses); `Order.SetState` updates both `_state` and `Status`. New mutating behaviour = new virtual on `OrderState` + override in the states that allow it.
+- Outbox rows use the domain event's `EventId` as `Id` and type `FullName` as `EventType` (consumers deduplicate on `Id`).
+
+## Open items
+- No HTTP endpoint / command dispatch yet: `Controllers/` is empty and `ICommandBus` (`AutofacCommandBus`) is not registered. No exception→ProblemDetails mapping yet (`ValidationException`/`DomainException` would surface as 500).
+- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; `RestoreState` throws for them. Add states before the saga writes these statuses.
+- No outbox publisher (background worker) yet — rows accumulate in `Ordering.OutboxMessages`.
+- The old DB password is in git history — rotate it in Postgres and update user-secrets.
