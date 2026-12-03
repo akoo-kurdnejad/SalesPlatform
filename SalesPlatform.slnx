@@ -1,7 +1,18 @@
 <Solution>
-  <Folder Name="/deploy/" />
-  <Folder Name="/docs/">
-    <File Path="C:/Users/KURDISTAN/OneDrive/Desktop/SalesPlatform-Checkpoint..md" />
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="nuget.config" />
+  </Folder>
+  <Folder Name="/.github/">
+    <File Path=".github/workflows/ci.yml" />
+  </Folder>
+  <Folder Name="/deploy/">
+    <File Path="deploy/.env.example" />
+    <File Path="deploy/docker-compose.yml" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Services/" />
@@ -19,6 +30,9 @@
   <Folder Name="/tests/" />
   <Folder Name="/tests/Services/" />
   <Folder Name="/tests/Services/Ordering/">
+    <Project Path="tests/Services/Ordering/Ordering.ApplicationService.Tests/Ordering.ApplicationService.Tests.csproj" />
+    <Project Path="tests/Services/Ordering/Ordering.DataAccess.Tests/Ordering.DataAccess.Tests.csproj" />
     <Project Path="tests/Services/Ordering/Ordering.Domain.Tests/Ordering.Domain.Tests.csproj" Id="828be8c7-8fbf-465f-94c3-1a2d77649c15" />
+    <Project Path="tests/Services/Ordering/Ordering.WebApi.Tests/Ordering.WebApi.Tests.csproj" />
   </Folder>
 </Solution>
