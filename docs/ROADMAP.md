@@ -29,7 +29,7 @@
 
 | # | کار | نکته طراحی |
 |---|---|---|
-| 1.1 | ثبت `ICommandBus`/`IQueryBus` در Autofac + `OrdersController` با `POST /api/orders` | Controller فقط Request → Command؛ Response = `201 Created` + Location |
+| 1.1 | ثبت `ICommandBus`/`IQueryBus` در Autofac + `OrdersController` با `POST /api/orders` | Controller فقط Request → Command؛ Response = `201 Created` + Location. ✅ `ICommandBus` با `CqrsModule` فریم‌ورک ثبت شده (ادغام Framework، [ADR-0012](adr/0012-framework-monorepo-project-reference.md))؛ `IQueryBus` و Endpoint باقی است (T3، T5) |
 | 1.2 | Exception → ProblemDetails (`IExceptionHandler`): Validation → 400، Domain/BusinessRule → 422، NotFound → 404، Concurrency → 409 | الان همه 500 می‌شوند |
 | 1.3 | **Idempotency** برای PlaceOrder (هدر `Idempotency-Key` + جدول/Unique index) | Retry کلاینت یا Gateway نباید دو سفارش بسازد |
 | 1.4 | Optimistic concurrency روی `Version` aggregate (بررسی Mapping فعلی) | لازم برای وقتی Saga و API هم‌زمان روی یک سفارش کار می‌کنند |
@@ -51,14 +51,14 @@
 
 | # | کار |
 |---|---|
-| 2.1 | **ADR-0012: Message broker و کتابخانه** (گزینه‌ها پایین) |
-| 2.2 | **ADR-0013: Integration Event در برابر Domain Event** — پروژه `Ordering.Contracts` با Integration eventهای نسخه‌دار؛ Domain eventها مستقیم منتشر نمی‌شوند |
+| 2.1 | **ADR-0015: Message broker و کتابخانه** (گزینه‌ها پایین) |
+| 2.2 | **ADR-0016: Integration Event در برابر Domain Event** — پروژه `Ordering.Contracts` با Integration eventهای نسخه‌دار؛ Domain eventها مستقیم منتشر نمی‌شوند |
 | 2.3 | RabbitMQ در docker-compose |
 | 2.4 | Outbox Publisher (`BackgroundService`): Batch + `FOR UPDATE SKIP LOCKED` + Retry با Backoff + `RetryCount/Error` + سیاست پاک‌سازی |
 | 2.5 | Inbox در اولین Consumer (حذف تکرار روی `MessageId` در همان تراکنش پردازش) |
 | 2.6 | Dead-letter queue و Poison message handling |
 
-**گزینه‌های Broker library (پیش‌نویس ADR-0012):**
+**گزینه‌های Broker library (پیش‌نویس ADR-0015):**
 
 | گزینه | مزایا | معایب |
 |---|---|---|

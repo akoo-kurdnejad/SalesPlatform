@@ -13,11 +13,12 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
 ```
 src/Framework/                                  In-house shared kernel (see below). Own Directory.Build.props + .editorconfig (stricter).
   Framework.Domain                              Entity, AggregateRoot, ValueObject, Id, DomainEvent, business rules. No dependencies.
-  Framework.Application                         CQRS contracts, Autofac command bus + module, validation decorator, IUnitOfWork.
-tests/Framework/                                xUnit: Framework.Domain.Tests, Framework.Application.Tests (no DB).
+  Framework.Application                         CQRS contracts, Autofac command bus + CqrsModule, validation decorator, IUnitOfWork.
+tests/Framework/                                xUnit: Framework.Domain.Tests, Framework.Application.Tests (no DB),
+  Framework.ArchitectureTests                   framework ↛ services, Framework.Domain ↛ Autofac/FluentValidation/EF, no BC names.
 src/Services/Ordering/
   ApplicationCore/Ordering.Domain               Aggregates, entities, value objects, domain events, state pattern. No EF/infra refs.
-  ApplicationCore/Ordering.ApplicationService   Commands/handlers/validators, DTOs, IUnitOfWork, Autofac module.
+  ApplicationCore/Ordering.ApplicationService   Commands/handlers/validators, DTOs, Autofac module (registers the framework's CqrsModule).
   Infrastructure/Ordering.DataAccess            EF Core DbContext, configurations, repositories, outbox interceptor, migrations.
   EndPoints/Ordering.WebApi                     ASP.NET Core host, Autofac container, health checks, OpenAPI.
 tests/Services/Ordering/                        xUnit:
@@ -33,7 +34,7 @@ deploy/                                         docker-compose for local infra.
 Dependency direction: WebApi → DataAccess → ApplicationService → Domain. Domain never references outer layers.
 Services reference the framework with `ProjectReference` (Ordering.Domain → Framework.Domain, Ordering.ApplicationService → Framework.Application).
 
-## In-house framework (`src/Framework`, monorepo)
+## In-house framework (`src/Framework`, monorepo — [ADR-0012](docs/adr/0012-framework-monorepo-project-reference.md))
 Do not re-implement these; build on them. The framework lived in its own repository (github.com/akoo-kurdnejad/Framework) and was merged here with `git subtree add` (merge commit `4c2868f`). Its history is part of this repository: `git log -- src/Framework` and `git log --follow <file>`.
 - Changes to the framework are ordinary changes in this repository: no packing, no package versions, no local feed.
 - **Dependency rules:** Framework.Domain references no project and no package. Framework.Application references Framework.Domain, Autofac and FluentValidation only. The framework never references a service (`src/Services/**`).
@@ -45,8 +46,13 @@ Do not re-implement these; build on them. The framework lived in its own reposit
 - Domain events are `record`s deriving from `DomainEvent`, raised only via `AggregateRoot.RaiseDomainEvent` (stamps the per-aggregate `SequenceNumber`). Domain invariants: `BusinessRuleGuard.Check(new SomeRule(...))` → `BusinessRuleValidationException`.
 - Framework tests: one project per source project under `tests/Framework/`, named `<Project>.Tests`; test through public/protected APIs with small private test doubles.
 - **Framework.Domain** (`FrameworkDomainLibrary`): `Entity<TId>`, `AggregateRoot<TId>` (`RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `SequenceNumber` — **no `Version`**; `Order.Version` is defined in the Ordering domain), `ValueObject` (`GetEqualityComponents`), `Id<T>`, `IDomainEvent`/`DomainEvent` (`EventId`, `OccurredOnUtc`), `IBusinessRule`, `BusinessRuleGuard`, `BusinessRuleValidationException`, `DomainException`.
-- **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`, `Validation.ValidationCommandHandlerDecorator<>`/`<,>`, `Persistence.IUnitOfWork` (`CommitAsync`), `Autofac.OrderingApplicationModule` (registers the command bus, handlers, validators and the validation decorators of one assembly).
-- **Duplication (part 2 of the merge, not done yet):** Ordering still uses its *own* `ValidationCommandHandlerDecorator`, `IUnitOfWork` (`SaveChangesAsync`) and `OrderingApplicationModule`; the framework's versions are unused so far. `Framework.Application.Autofac.OrderingApplicationModule` carries a bounded-context name inside the shared kernel. Do not add a third copy; part 2 consolidates them (with ADR-0012 and framework architecture tests).
+- **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`, `Validation.ValidationCommandHandlerDecorator<>`/`<,>`, `Persistence.IUnitOfWork` (`CommitAsync`), `Autofac.CqrsModule` (registers `ICommandBus`, the command handlers and validators of one assembly, and wraps every command handler in the validation decorator).
+- **No duplicates in services:** a service uses the framework's `IUnitOfWork`, validation decorator and `CqrsModule`. It never defines its own copy. A service's application module registers `new CqrsModule(<its assembly>)` and only its own extra registrations (Ordering: `OrderingApplicationModule`, none yet). Never register the decorator a second time; `CompositionRootTests.Validation_decorator_is_applied_exactly_once` catches it.
+- **Framework architecture tests** (`tests/Framework/Framework.ArchitectureTests`):
+  - The framework depends on no service. `ServicesCoverageTests` fails until every new `src/Services/**/*.csproj` is referenced there and listed in `FrameworkArchitecture.ServiceAssemblies`.
+  - Framework.Domain depends on no Autofac, FluentValidation or EF Core.
+  - No framework type name contains a bounded-context name (Ordering, Catalog, Inventory, Payment, Basket, Pricing, Fulfillment, Notification, Customer, Identity).
+- Planned: move `AutofacCommandBus` and `CqrsModule` into a separate `Framework.Autofac` project (backlog in `docs/plans/phase-1.md`).
 
 ## Conventions
 - **Central package management**: versions only in `Directory.Packages.props`; `<PackageReference Include="X" />` without `Version` in csproj.
@@ -55,7 +61,8 @@ Do not re-implement these; build on them. The framework lived in its own reposit
 - Order lifecycle uses the State pattern (`Models/Orders/States`); only `Status` is persisted. The state object is derived lazily inside `Order` (`State => _state ??= OrderState.From(Status)`, `_state` unmapped), so every load path works without help from the repository.
 - Optimistic concurrency: `Order.Version` (`long`) is an EF concurrency token. `AggregateVersionInterceptor` bumps the root's `Version` whenever any entity of the aggregate changes (root, item, owned type), walking foreign keys up to the `IAggregateRoot`; new aggregates get `Version = 1`. Any new aggregate root gets the same treatment by having a `long Version` property configured with `IsConcurrencyToken()`.
 - Application DTOs never enter the domain: handlers map DTO → value objects → `OrderItemInput`.
-- Handlers are registered by assembly scan in `OrderingApplicationModule`; validation is a generic Autofac decorator (`ValidationCommandHandlerDecorator`).
+- Handlers and validators are registered by assembly scan in the framework's `CqrsModule` (via `OrderingApplicationModule`). Validation is the framework's generic Autofac decorator (`ValidationCommandHandlerDecorator`). Handlers persist through `IUnitOfWork.CommitAsync` (framework); `Ordering.DataAccess.UnitOfWork` implements it.
+- Commands are dispatched through `ICommandBus` (`AutofacCommandBus`, resolved from the real container) so the validation decorator always runs.
 - Domain events are written to `OutboxMessages` in the same transaction by `OutboxDomainEventInterceptor` (on `SaveChanges`).
 - Time: inject `TimeProvider` (registered as `TimeProvider.System` in `Program.cs`), never `DateTime.Now/UtcNow` in domain/application code.
 - Every new handler/service must resolve from the real container: `Ordering.WebApi.Tests/CompositionRootTests` boots the host without a DB — extend it when adding handlers.
@@ -106,7 +113,7 @@ dotnet ef database update      -p src/Services/Ordering/Infrastructure/Ordering.
 - Every architecture rule has a self-test that applies it where the dependency *does* exist. A rule over types that were not loaded passes vacuously; EF Core's assembly is loaded explicitly for that reason. Keep this pattern when adding rules.
 
 ## Open items
-- No HTTP endpoint / command dispatch yet: `Controllers/` is empty and `ICommandBus` (`AutofacCommandBus`) is not registered. No exception→ProblemDetails mapping yet (`ValidationException`/`DomainException` would surface as 500).
+- No HTTP endpoint yet: `Controllers/` is empty. `ICommandBus` is registered and resolves from the container, but nothing dispatches through it yet (phase 1 / T3). No exception→ProblemDetails mapping yet (`ValidationException`/`DomainException` would surface as 500).
 - `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load fine, but any behaviour throws (`OrderState.From`). Add states before the saga writes these statuses.
 - `DbUpdateConcurrencyException` is not mapped to HTTP 409 yet (phase 1 / T3).
 - No outbox publisher (background worker) yet — rows accumulate in `Ordering.OutboxMessages`.

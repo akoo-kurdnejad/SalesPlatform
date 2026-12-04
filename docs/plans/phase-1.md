@@ -9,11 +9,11 @@
 | T1 | 1.9، 1.4 | بازسازی State بدون وابستگی به Repository + Optimistic concurrency | — |
 | T2 | 1.8، 1.10 | Testcontainers Postgres + Architecture tests | — |
 | T3 | 1.1، 1.2 | `POST /api/orders` + CommandBus + ProblemDetails | — |
-| T4 | 1.3 | Idempotency-Key برای ثبت سفارش | ADR-0012 |
+| T4 | 1.3 | Idempotency-Key برای ثبت سفارش | ADR-0013 |
 | T5 | 1.5، 1.6 | Query side (Get/List) + Cancel/Confirm | — |
-| T6 | 1.7 | Observability پایه (OpenTelemetry) | ADR-0013 |
+| T6 | 1.7 | Observability پایه (OpenTelemetry) | ADR-0014 |
 
-> شماره ADRها ترتیبی‌اند؛ ADR Broker در فاز 2 شماره بعدی آزاد (احتمالاً 0014) را می‌گیرد.
+> شماره ADRها ترتیبی‌اند. ADR-0012 به ادغام Framework در Monorepo رسید؛ ADR Broker در فاز 2 شماره 0015 و Integration Event شماره 0016 را می‌گیرد (ROADMAP).
 
 ## آزمایش Spec Kit (Spec-Driven Development) — تصمیم 2026-12-03
 
@@ -82,7 +82,7 @@
 
 ---
 
-## T4 — Idempotency (ADR-0012)
+## T4 — Idempotency (ADR-0013)
 
 - **کجا اجرا شود؟** (الف) Middleware/Filter در HTTP با Cache؛ (ب) Decorator در Application که رکورد Idempotency را در **همان تراکنش** سفارش ذخیره می‌کند.
 - **پیشنهاد: (ب).** فقط این گزینه اتمیک است: یا هم سفارش و هم رکورد ثبت می‌شوند یا هیچ‌کدام. (الف) بین «سفارش ثبت شد» و «پاسخ Cache شد» پنجره خطا دارد.
@@ -106,7 +106,7 @@
 
 ---
 
-## T6 — Observability پایه (ADR-0013)
+## T6 — Observability پایه (ADR-0014)
 
 - **Trace و Metric:** OpenTelemetry SDK (ASP.NET Core، HttpClient، EF Core/Npgsql) با Exporter OTLP.
 - **Log — Serilog (تصمیم مالک پروژه):**
@@ -136,6 +136,7 @@
 | T3 | نوع Exception جدا برای «Unsupported order status» (مثلاً `UnsupportedOrderStatusException`)، که در نگاشت ProblemDetails به **500** برسد، نه 422. | `OrderState.From` الان `DomainException` می‌دهد که در T3 به 422 نگاشت می‌شود. اما وضعیتی که کلاس State ندارد **خطای برنامه یا داده** است، نه نقض قانون کسب‌وکار توسط کلاینت؛ کلاینت با ارسال دوباره درخواست نمی‌تواند آن را حل کند. | Review T1 |
 | فاز 3 | انتقال `AggregateVersionInterceptor` به `BuildingBlocks` یا Framework (همراه قالب مشترک سرویس‌ها). | با سرویس دوم (Catalog یا Inventory) همین منطق لازم می‌شود و نباید کپی شود. اگر `Version` به `AggregateRoot` در Framework منتقل شود (Framework 1.1.0)، Interceptor کنار آن قرار می‌گیرد. | Review T1 |
 | فاز 3 | ساخت Dictionary «(Entity type، مقدار کلید) → Entry» یک بار در هر `SaveChanges`، به‌جای جستجوی خطی در `FindTrackedPrincipal`. | الان برای هر Entry تغییرکرده کل Entryهای ردیابی‌شده پیمایش می‌شود: O(n²). برای Aggregateهای کوچک فعلی بی‌اثر است، اما در Batch یا Saga که چندین Aggregate در یک `DbContext` ردیابی می‌شوند گران می‌شود. | Review T1 |
+| فاز 1 (بعد از T3) | جداکردن `AutofacCommandBus` و `CqrsModule` به پروژه جدید **`Framework.Autofac`**. Framework.Application فقط Abstractionها (`ICommandBus`، Handlerها، Decorator، `IUnitOfWork`) را نگه دارد. | الان Framework.Application به Autofac وابسته است، پس هر مصرف‌کننده Abstractionها مجبور به Autofac است. با جداسازی، Architecture test «Framework.Application به Autofac وابسته نیست» ممکن می‌شود. Follow-up در [ADR-0012](../adr/0012-framework-monorepo-project-reference.md). | ادغام Framework، بخش 2 |
 
 ---
 

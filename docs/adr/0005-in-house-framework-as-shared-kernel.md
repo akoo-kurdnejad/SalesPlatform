@@ -1,6 +1,6 @@
 # ADR-0005: Framework اختصاصی به‌عنوان Shared Kernel (پکیج NuGet)
 
-**وضعیت:** Accepted
+**وضعیت:** Superseded by [ADR-0012](0012-framework-monorepo-project-reference.md) (2026-12-04): Framework داخل همین ریپو و با ProjectReference مصرف می‌شود. متن زیر وضعیت قبل از آن تصمیم است.
 **تاریخ:** 2026-11-20 (بازسازی‌شده در 2026-11-29)
 **تصمیم‌گیرنده:** مالک پروژه
 

@@ -11,16 +11,18 @@
 | [0002](0002-microservices-by-bounded-context.md) | معماری Microservices بر اساس Bounded Context | Accepted | Checkpoint |
 | [0003](0003-clean-architecture-layering.md) | لایه‌بندی Clean Architecture در هر سرویس | Accepted | Checkpoint + کد |
 | [0004](0004-ddd-tactical-patterns.md) | الگوهای تاکتیکی DDD در لایه Domain | Accepted | Checkpoint + کد |
-| [0005](0005-in-house-framework-as-shared-kernel.md) | Framework اختصاصی به‌عنوان Shared Kernel (NuGet) | Accepted | Checkpoint + کد |
+| [0005](0005-in-house-framework-as-shared-kernel.md) | Framework اختصاصی به‌عنوان Shared Kernel (NuGet) | Superseded by [ADR-0012](0012-framework-monorepo-project-reference.md) | Checkpoint + کد |
 | [0006](0006-cqrs-command-query-handlers.md) | CQRS با Command/Query Handler و Bus | Accepted | Checkpoint + کد |
 | [0007](0007-dtos-never-enter-domain.md) | DTOها وارد Domain نمی‌شوند | Accepted | Checkpoint |
 | [0008](0008-postgresql-efcore-database-per-service.md) | PostgreSQL + EF Core، دیتابیس جدا برای هر سرویس | Accepted | Checkpoint + کد |
 | [0009](0009-transactional-outbox-inbox.md) | Transactional Outbox / Inbox برای رویدادها | Accepted (Outbox نوشتن) / Proposed (انتشار، Inbox) | Checkpoint + کد |
 | [0010](0010-autofac-di-container.md) | Autofac به‌عنوان DI Container | Accepted | کد |
 | [0011](0011-order-lifecycle-state-pattern.md) | مدل‌سازی چرخه عمر سفارش با State Pattern | Accepted + Amendment 1 (2026-12-03: بازسازی Lazy State) | کد |
+| [0012](0012-framework-monorepo-project-reference.md) | ادغام Framework در Monorepo با ProjectReference | Accepted (جایگزین 0005) | کد + ادغام Framework |
 
 ## ADRهای آینده (هنوز تصمیم‌گیری نشده)
-در Checkpoint به‌عنوان **هدف یادگیری** آمده‌اند، اما هنوز تصمیم مشخصی درباره‌شان گرفته نشده است. هر کدام هنگام شروع پیاده‌سازی یک ADR می‌گیرد:
+در Checkpoint به‌عنوان **هدف یادگیری** آمده‌اند، اما هنوز تصمیم مشخصی درباره‌شان گرفته نشده است. هر کدام هنگام شروع پیاده‌سازی یک ADR می‌گیرد.
+شماره‌های رزروشده در [plan فاز 1](../plans/phase-1.md) و [ROADMAP](../ROADMAP.md): **0013** Idempotency، **0014** Observability، **0015** Message broker، **0016** Integration Event در برابر Domain Event.
 
 - Message broker و قرارداد پیام‌ها بین سرویس‌ها (RabbitMQ — و انتخاب کتابخانه: خام / MassTransit)
 - هماهنگی فرایند سفارش بین سرویس‌ها (Saga: Orchestration یا Choreography)

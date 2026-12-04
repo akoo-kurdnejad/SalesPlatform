@@ -7,9 +7,10 @@
 - **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)).
   - ✅ T1 (State + Concurrency) در `master` است.
   - ✅ T2 (زیرساخت تست) در `master` است.
-  - **ادغام Framework در Monorepo، بخش 1** (انتقال و سیم‌کشی): پیاده‌سازی شده روی Branch `feature/phase1-framework-monorepo` و منتظر Review و Commit مالک پروژه است.
-    ⏳ **بخش 2 باقی است**: حذف کد تکراری، ADR-0012 و Architecture testهای Framework.
-  - بعدی: بخش 2 ادغام Framework، سپس **T3** (`POST /api/orders`، با Spec Kit).
+  - ✅ ادغام Framework در Monorepo، بخش 1 (انتقال و سیم‌کشی) در `master` است.
+  - **ادغام Framework، بخش 2** (حذف تکرار، ADR-0012، Architecture testهای Framework): پیاده‌سازی شده روی Branch `feature/phase1-framework-dedupe` و منتظر Review و Commit مالک پروژه است.
+  - بعدی: **T3** (`POST /api/orders`، با Spec Kit).
+  - Follow-up: `Framework.Autofac` (Backlog phase-1).
   - فاز 0 کامل است.
 - **CI:** سبز روی `master` ([GitHub Actions](https://github.com/akoo-kurdnejad/SalesPlatform/actions))
 - **Tech Stack:** .NET 10، EF Core 10 (`Npgsql`)، PostgreSQL 15 (Docker Desktop)، Autofac، FluentValidation، xUnit — DDD / Clean Architecture / CQRS
@@ -59,7 +60,7 @@
 
 ## Framework اختصاصی
 
-در `SalesPlatform` از Framework شخصی استفاده می‌شود و مفاهیم پایه آن دوباره ساخته نمی‌شوند ([ADR-0005](adr/0005-in-house-framework-as-shared-kernel.md)؛ در بخش 2 با ADR-0012 جایگزین می‌شود).
+در `SalesPlatform` از Framework شخصی استفاده می‌شود و مفاهیم پایه آن دوباره ساخته نمی‌شوند ([ADR-0012](adr/0012-framework-monorepo-project-reference.md)، جایگزین [ADR-0005](adr/0005-in-house-framework-as-shared-kernel.md)).
 - **سورس:** داخل همین ریپو، در `src/Framework/` با تست‌های `tests/Framework/`.
   - ریپوی جدای `github.com/akoo-kurdnejad/Framework` با `git subtree add` و تاریخچه کامل وارد شد (Merge commit `4c2868f`، از `master` آن ریپو در `29f998b`).
 - **مصرف:** `ProjectReference`، نه پکیج NuGet. `nuget-local/` و منبع محلی NuGet حذف شدند. تغییر Framework بدون Pack و نسخه‌گذاری در همان Build دیده می‌شود.
@@ -91,9 +92,10 @@
 - `IDomainEventDispatcher`
 - `ValidationCommandHandlerDecorator<>` / `<,>` (FluentValidation)
 - `IUnitOfWork` (`CommitAsync`)
-- `OrderingApplicationModule` (Autofac: ثبت CommandBus، Handlerها، Validatorها و Decoratorها). نامش بخش 2 تغییر می‌کند.
+- `CqrsModule` (Autofac: ثبت `ICommandBus`، Handlerها، Validatorها و Decorator اعتبارسنجی برای یک Assembly؛ نام قبلی `OrderingApplicationModule`)
 
-> **تکرار (بخش 2):** Ordering هنوز Decorator، `IUnitOfWork` (`SaveChangesAsync`) و `OrderingApplicationModule` خودش را دارد. نسخه‌های Framework فعلاً استفاده نمی‌شوند.
+> **بدون تکرار:** Ordering از Decorator، `IUnitOfWork` (`CommitAsync`) و `CqrsModule` فریم‌ورک استفاده می‌کند. `OrderingApplicationModule` در Ordering فقط `CqrsModule` را ثبت می‌کند.
+> قواعد Framework با `tests/Framework/Framework.ArchitectureTests` اجرا می‌شوند.
 >
 > Messaging abstractions (فاز 2) هر وقت لازم شد به‌صورت پروژه جدید در `src/Framework/` ساخته می‌شود.
 
@@ -123,14 +125,14 @@ Domain (Entity / ValueObject / Aggregate / BusinessRule)
 ```text
 EndPoints/<Ctx>.WebApi                    Host، Composition Root (Autofac)، Health check، OpenAPI، (Controllerها)
 Infrastructure/<Ctx>.DataAccess           EF Core، Configurationها، Repository، UnitOfWork، Outbox interceptor، Migration
-ApplicationCore/<Ctx>.ApplicationService  Command/Query، Handler، Validator، DTO، IUnitOfWork
+ApplicationCore/<Ctx>.ApplicationService  Command/Query، Handler، Validator، DTO، Autofac module (CqrsModule فریم‌ورک)
 ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، DomainEvent، State، IRepository
 ```
 `WebApi → DataAccess → ApplicationService → Domain`. Domain فقط به `Framework.Domain` وابسته است.
 
 ### قراردادهای کلیدی
 - **Aggregate:** سازنده `private` + Factory `Create(...)` با چک Invariantها؛ شناسه‌های قوی (`OrderId : Id<Guid>`)؛ نقض Invariant ← `DomainException` با پیام انگلیسی ([ADR-0004](adr/0004-ddd-tactical-patterns.md)).
-- **CQRS:** Command ← Handler ← Repository/Aggregate ← `IUnitOfWork`. اعتبارسنجی با Decorator عمومی Autofac (FluentValidation، پیام فارسی) ([ADR-0006](adr/0006-cqrs-command-query-handlers.md)، [ADR-0010](adr/0010-autofac-di-container.md)).
+- **CQRS:** Command ← `ICommandBus` ← Handler ← Repository/Aggregate ← `IUnitOfWork.CommitAsync` (همه از Framework). اعتبارسنجی با Decorator عمومی Autofac فریم‌ورک (FluentValidation، پیام فارسی) ([ADR-0006](adr/0006-cqrs-command-query-handlers.md)، [ADR-0010](adr/0010-autofac-di-container.md)).
 - **چرخه عمر سفارش:** State Pattern ([ADR-0011](adr/0011-order-lifecycle-state-pattern.md) + Amendment 1). فقط `Status` ذخیره می‌شود. شیء State داخل `Order` به‌صورت Lazy از آن ساخته می‌شود (`State => _state ??= OrderState.From(Status)`)، پس هر مسیر بارگذاری بدون کمک Repository درست کار می‌کند.
 - **Optimistic concurrency:** `Order.Version` (`long`) یک Concurrency token است. `AggregateVersionInterceptor` با تغییر **هر** جزء Aggregate (ریشه، آیتم یا Owned type) نسخه ریشه را یکی زیاد می‌کند. سفارش جدید نسخه 1 می‌گیرد و Conflict به `DbUpdateConcurrencyException` منجر می‌شود.
   `Version` در `Order` تعریف شده، نه در Framework، چون `AggregateRoot` در Framework اصلاً `Version` ندارد (فقط `SequenceNumber`).
@@ -151,7 +153,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 
 ### Ordering — Application
 - [x] `PlaceOrderCommand` + Handler + Validator (آدرس ارسال و صورت‌حساب، طول فیلدها هم‌خوان با دیتابیس)
-- [x] `ValidationCommandHandlerDecorator` + `OrderingApplicationModule` (Autofac)
+- [x] Decorator اعتبارسنجی، `IUnitOfWork` و `CqrsModule` از Framework؛ `ICommandBus` از Container واقعی Resolve می‌شود (ادغام Framework، بخش 2)
 
 ### Ordering — DataAccess
 - [x] `OrderingDbContext`، Configurationها، `OrderRepository`، `UnitOfWork`
@@ -178,18 +180,14 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 ---
 
 ## وضعیت فعلی و محدودیت‌های شناخته‌شده
-- **Endpoint نداریم:** `Controllers/` خالی است و `ICommandBus` ثبت نشده (فاز 1.1).
+- **Endpoint نداریم:** `Controllers/` خالی است. `ICommandBus` ثبت شده، اما هنوز چیزی از طریق آن Dispatch نمی‌شود (فاز 1 / T3).
 - **خطا به ProblemDetails نگاشت نمی‌شود:** `ValidationException` و `DomainException` الان 500 برمی‌گردانند (فاز 1.2).
 - **Outbox منتشر نمی‌شود:** Worker انتشار وجود ندارد و ردیف‌ها جمع می‌شوند (فاز 2.4). Inbox هنوز استفاده نمی‌شود (فاز 2.5).
 - **Stateهای Saga نداریم:** `StockReserved` / `AwaitingPayment` / `PaymentSuccess` / `PaymentFailed` / `StockFailed` کلاس State ندارند. سفارش با این وضعیت‌ها بارگذاری می‌شود، اما هر رفتاری روی آن خطا می‌دهد (فاز 4).
 - **Conflict هنوز به 409 نگاشت نمی‌شود:** `DbUpdateConcurrencyException` فعلاً 500 است (فاز 1 / T3).
 - **`SequenceNumber` (Framework):** ذخیره نمی‌شود و پس از بارگذاری از صفر شروع می‌شود. پیشنهاد: انتقال `Version` به `AggregateRoot` در Framework (حالا داخل همین ریپو) و تصمیم درباره `SequenceNumber` در همان تغییر.
-- **ادغام Framework، بخش 2 باقی است:**
-  - حذف تکرار: Decorator، `IUnitOfWork` و Autofac module در Ordering ← نسخه Framework.
-  - تغییر نام `OrderingApplicationModule` در Framework.
-  - ADR-0012 (Monorepo با ProjectReference، جایگزین ADR-0005) و شماره‌گذاری دوباره ADRهای plan و ROADMAP.
-  - Architecture testهای Framework: بدون وابستگی به Services، Framework.Domain بدون Autofac/EF، و هیچ نوعی با نام Bounded Context.
-  - تا آن موقع ADR-0005 هنوز روش قدیمی (پکیج و `nuget-local`) را توصیف می‌کند.
+- **Framework.Application به Autofac وابسته است** (`AutofacCommandBus`، `CqrsModule`). Follow-up در ADR-0012 و Backlog: جداکردن به `Framework.Autofac`.
+- **`Ordering.DataAccess` هنوز `ProjectReference` به `Ordering.ApplicationService` دارد،** اما از وقتی `UnitOfWork` به `IUnitOfWork` فریم‌ورک تکیه دارد، هیچ نوعی از آن استفاده نمی‌کند. می‌شود در یک تغییر جدا حذفش کرد.
 - **امنیت:** قیمت و نام کالا از Request می‌آیند و Endpoint تا ساخت Basket/Pricing «داخلی» است.
 - **امنیت:** پسورد قدیمی Postgres که در تاریخچه git ریپوی عمومی است، از 2026-12-03 بی‌اعتبار است (Rotate شد، فاز 0.2).
 
@@ -199,7 +197,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
 1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ✅ 0.2، Rotate پسورد Postgres (2026-12-03).
-2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ادغام Framework (بخش 1 در Review، **بخش 2** بعدی) ← **T3** `POST /api/orders` + ProblemDetails ← T4 Idempotency ← T5 Query و Cancel/Confirm ← T6 Observability.
+2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 در `master`، بخش 2 در Review) ← **T3** `POST /api/orders` + ProblemDetails ← T4 Idempotency ← T5 Query و Cancel/Confirm ← T6 Observability.
 
 ---
 
