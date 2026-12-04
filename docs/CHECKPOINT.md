@@ -61,7 +61,7 @@
 
 در `SalesPlatform` از Framework شخصی استفاده می‌شود و مفاهیم پایه آن دوباره ساخته نمی‌شوند ([ADR-0005](adr/0005-in-house-framework-as-shared-kernel.md)؛ در بخش 2 با ADR-0012 جایگزین می‌شود).
 - **سورس:** داخل همین ریپو، در `src/Framework/` با تست‌های `tests/Framework/`.
-  - ریپوی جدای `github.com/akoo-kurdnejad/Framework` با `git subtree add` و تاریخچه کامل وارد شد (Merge commit `880179f`، از `master` آن ریپو در `29f998b`).
+  - ریپوی جدای `github.com/akoo-kurdnejad/Framework` با `git subtree add` و تاریخچه کامل وارد شد (Merge commit `4c2868f`، از `master` آن ریپو در `29f998b`).
 - **مصرف:** `ProjectReference`، نه پکیج NuGet. `nuget-local/` و منبع محلی NuGet حذف شدند. تغییر Framework بدون Pack و نسخه‌گذاری در همان Build دیده می‌شود.
 - **Build سخت‌گیرانه‌تر:** `src/Framework/Directory.Build.props` (`TreatWarningsAsErrors`، `latest-recommended`، XML docs، `IsPackable`) و `src/Framework/.editorconfig` (CA2007 روشن، CA1711 خاموش).
 - **منتقل نشدند:** `Framework.Core` و `Framework.Messaging.Abstractions` (خالی بودند)، `Framework.sln`، CI و `global.json` ریپوی قدیمی.
@@ -157,14 +157,14 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - [x] `OrderingDbContext`، Configurationها، `OrderRepository`، `UnitOfWork`
 - [x] Outbox/Inbox: جدول‌ها و `OutboxDomainEventInterceptor` (ثبت‌شده در DI)
 - [x] Migrationها: `initial`، `add_outbox_inbox`، `RequiredOwnedColumnsAndProvince` — هر سه روی `Ordering_DB` اعمال شده‌اند
-- [x] **فاز 1 / T1** (در `master`، `be36df3` و `34015d5`): بازسازی Lazy State، حذف `RestoreState` و Annotation بی‌اثر `OrderStateRestoration`، Optimistic concurrency با `Version` + `AggregateVersionInterceptor`.
+- [x] **فاز 1 / T1** (در `master`، `05abe85` و `8bf7d6a`): بازسازی Lazy State، حذف `RestoreState` و Annotation بی‌اثر `OrderStateRestoration`، Optimistic concurrency با `Version` + `AggregateVersionInterceptor`.
   Migration `AddOrderVersionConcurrencyToken` (`ADD "Version" bigint NOT NULL DEFAULT 0`) روی `Ordering_DB` اعمال شده است (2026-12-03). هر چهار Migration اعمال شده‌اند.
 
 ### Ordering — WebApi / زیرساخت توسعه
 - [x] Host با Autofac، Health check PostgreSQL (`/health`)، OpenAPI، اجرای Migration در Development
 - [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` (فقط nuget.org؛ `nuget-local/` با ادغام Framework حذف شد)
 - [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
-- [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`ea353fd` build، `b329fa1` fix، `c232e09` test، `2e0683d` docs). هر Commit جداگانه build و تست شده است.
+- [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`b3b56b0` build، `89fddd5` fix، `ab839a9` test، `28705cb` docs). هر Commit جداگانه build و تست شده است.
 - [x] **فاز 1 / T2، زیرساخت تست** (در `master`): ۱۰۷ تست، همه همیشه اجرا می‌شوند (هیچ Skip):
   - Domain ۵۸، Validator ۷، WebApi ۳ (Composition root).
   - DataAccess ۵: DI و Outbox interceptor، به‌علاوه تست مدل EF که هر `IAggregateRoot` یک `Version` از نوع `long` با `IsConcurrencyToken` داشته باشد.

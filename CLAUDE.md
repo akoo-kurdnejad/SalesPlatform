@@ -34,7 +34,7 @@ Dependency direction: WebApi → DataAccess → ApplicationService → Domain. D
 Services reference the framework with `ProjectReference` (Ordering.Domain → Framework.Domain, Ordering.ApplicationService → Framework.Application).
 
 ## In-house framework (`src/Framework`, monorepo)
-Do not re-implement these; build on them. The framework lived in its own repository (github.com/akoo-kurdnejad/Framework) and was merged here with `git subtree add` (merge commit `880179f`). Its history is part of this repository: `git log -- src/Framework` and `git log --follow <file>`.
+Do not re-implement these; build on them. The framework lived in its own repository (github.com/akoo-kurdnejad/Framework) and was merged here with `git subtree add` (merge commit `4c2868f`). Its history is part of this repository: `git log -- src/Framework` and `git log --follow <file>`.
 - Changes to the framework are ordinary changes in this repository: no packing, no package versions, no local feed.
 - **Dependency rules:** Framework.Domain references no project and no package. Framework.Application references Framework.Domain, Autofac and FluentValidation only. The framework never references a service (`src/Services/**`).
 - **Stricter build** (`src/Framework/Directory.Build.props`, which imports the root one):
