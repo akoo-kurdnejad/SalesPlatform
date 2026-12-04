@@ -8,6 +8,10 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
 ## Current state
 - Only the **Ordering** bounded context exists. Active phase: Application layer (`PlaceOrderCommand`) on top of Domain + EF Core persistence with Outbox/Inbox tables.
 - No HTTP endpoints yet (`Controllers/` is empty), no message broker, no query side.
+- **Active feature (Spec Kit):** `specs/001-place-order-api/` (phase 1 T3+T4, branch `feature/phase1-t3-place-order-api`): `POST /api/orders` with
+  Minimal API, ProblemDetails error contract and `Idempotency-Key`. Spec, plan and tasks (74, six groups) done; implementation not started. Decisions: ADR-0013 (idempotent
+  commands), ADR-0017 (API error contract + Minimal API), ADR-0011 Amendment 2 (`UnsupportedOrderStatusException` → 500).
+  Read `plan.md`, `research.md`, `data-model.md` and `contracts/` before implementing.
 
 ## Layout
 ```

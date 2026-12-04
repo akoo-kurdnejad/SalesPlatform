@@ -1,0 +1,80 @@
+# Problem types: دسته‌های خطای Ordering API
+
+**Feature**: [../spec.md](../spec.md) | **OpenAPI**: [place-order.openapi.yaml](place-order.openapi.yaml) | **Date**: 2026-12-04
+
+همه پاسخ‌های خطا `application/problem+json` (RFC 9457) هستند. فراخواننده **دسته** را فقط از `type` تشخیص می‌دهد
+(FR-012، SC-003). `title` و `detail` برای انسان‌اند و ممکن است تغییر کنند.
+
+## فیلدهای مشترک
+
+| فیلد | همیشه | توضیح |
+|---|---|---|
+| `type` | بله | یکی از URNهای جدول پایین؛ ثابت و بخشی از قرارداد |
+| `title` | بله | خلاصه ثابت دسته |
+| `status` | بله | همان Status HTTP |
+| `traceId` | بله | شناسه پیگیری؛ همان مقداری که در لاگ سرور ثبت می‌شود (FR-013) |
+| `detail` | خیر | فقط برای 422؛ هرگز در 500 |
+| `errors` | فقط 400 اعتبارسنجی | `{ "<field path>": ["پیام فارسی", …] }` |
+
+## دسته‌ها
+
+| `type` | Status | دسته Spec (FR-012) | چه وقت |
+|---|---|---|---|
+| `urn:salesplatform:problem:validation` | 400 | ورودی نامعتبر | خطای Validator (فیلدها، کلید مفقود یا بدقالب، سقف اقلام، قلم تکراری) یا بدنه غیرقابل‌خواندن |
+| `urn:salesplatform:problem:business-rule` | 422 | نقض قاعده کسب‌وکار | `DomainException` یا `BusinessRuleValidationException` (مثلاً اقلام با ارزهای مختلف) |
+| `urn:salesplatform:problem:idempotency-key-reused` | 422 | استفاده نادرست از کلید | همان کلید و همان مشتری، با محتوای متفاوت (FR-007) |
+| `urn:salesplatform:problem:concurrency-conflict` | 409 | — (خارج از دسته‌های Spec) | `DbUpdateConcurrencyException`؛ در ثبت سفارش رخ نمی‌دهد، برای Endpointهای تغییر وضعیت (T5) |
+| `urn:salesplatform:problem:internal-error` | 500 | خطای غیرمنتظره | هر خطای دیگر، از جمله `UnsupportedOrderStatusException`؛ بدون `detail`، Stack trace یا نام کلاس و جدول |
+
+### نام فیلدها در `errors`
+
+- مسیر فیلد به **camelCase**، مثل بدنه JSON: `customerId`، `shippingAddress.city`، `items[1].quantity`.
+- خطای کلید زیر نام هدر می‌آید: `Idempotency-Key`.
+- خطای «قلم تکراری» (FR-018) روی قلمی ثبت می‌شود که تکرار قلم قبلی است، مثلاً `items[2]`.
+- خطای «بیش از 50 قلم» (FR-017) روی `items` ثبت می‌شود.
+
+## نمونه‌ها
+
+**400: ورودی نامعتبر**
+
+```json
+{
+  "type": "urn:salesplatform:problem:validation",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "Idempotency-Key": ["کلید یکتای درخواست الزامی است."],
+    "items[0].quantity": ["تعداد باید بزرگ‌تر از صفر باشد."]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+}
+```
+
+**422: استفاده نادرست از کلید**
+
+```json
+{
+  "type": "urn:salesplatform:problem:idempotency-key-reused",
+  "title": "Idempotency key was already used with a different request.",
+  "status": 422,
+  "detail": "The idempotency key was already used for a different request by this customer.",
+  "traceId": "00-…"
+}
+```
+
+**500: خطای غیرمنتظره**
+
+```json
+{
+  "type": "urn:salesplatform:problem:internal-error",
+  "title": "An unexpected error occurred.",
+  "status": 500,
+  "traceId": "00-…"
+}
+```
+
+## پایداری قرارداد
+
+- URNها تغییر نمی‌کنند. دسته جدید یعنی URN جدید، و تغییر معنای یک URN ممنوع است.
+- متن پیام‌های فارسی `errors` و `title` بخشی از قرارداد ماشینی نیستند.
+- پاسخ‌های 404 و 405 خودکار ASP.NET Core هم `traceId` دارند، ولی `type` آن‌ها پیش‌فرض Framework است و در این Feature تعریف نمی‌شود.

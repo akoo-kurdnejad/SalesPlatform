@@ -8,7 +8,7 @@
 |---|---|---|---|
 | T1 | 1.9، 1.4 | بازسازی State بدون وابستگی به Repository + Optimistic concurrency | — |
 | T2 | 1.8، 1.10 | Testcontainers Postgres + Architecture tests | — |
-| T3 | 1.1، 1.2 | `POST /api/orders` + CommandBus + ProblemDetails | — |
+| T3 | 1.1، 1.2 | `POST /api/orders` + CommandBus + ProblemDetails | ADR-0017 |
 | T4 | 1.3 | Idempotency-Key برای ثبت سفارش | ADR-0013 |
 | T5 | 1.5، 1.6 | Query side (Get/List) + Cancel/Confirm | — |
 | T6 | 1.7 | Observability پایه (OpenTelemetry) | ADR-0014 |
@@ -61,7 +61,11 @@
 
 ---
 
-## T3 — Endpoint و نگاشت خطا
+## T3 — Endpoint و نگاشت خطا (ADR-0017)
+
+> **تصمیم نهایی (2026-12-04):** Minimal API و قرارداد خطا در [ADR-0017](../adr/0017-api-error-contract-problem-details.md) ثبت شد:
+> URNهای `urn:salesplatform:problem:*`، `traceId` در همه پاسخ‌ها، و `UnsupportedOrderStatusException` → 500 (ADR-0011 Amendment 2).
+> جزئیات اجرا: [plan spec 001](../../specs/001-place-order-api/plan.md). متن پایین پیشنهاد اولیه است.
 
 - **Controllers یا Minimal API؟** پوشه `Controllers` وجود دارد ولی خالی است. Minimal API با `MapGroup` و `TypedResults` در .NET 10 کم‌تشریفات‌تر است و OpenAPI دقیق‌تری می‌سازد؛ Controllers برای تیم‌هایی که Filter و Convention زیاد دارند آشناتر است. **پیشنهاد: Minimal API** (هر سرویس Endpointهای کمی دارد). هر دو قابل‌دفاع‌اند؛ فقط یکی انتخاب و در CLAUDE.md ثبت شود.
 - `ICommandBus`/`IQueryBus` در Autofac ثبت شوند؛ Endpoint فقط Request → Command و Result → Response.
@@ -86,11 +90,16 @@
 
 - **کجا اجرا شود؟** (الف) Middleware/Filter در HTTP با Cache؛ (ب) Decorator در Application که رکورد Idempotency را در **همان تراکنش** سفارش ذخیره می‌کند.
 - **پیشنهاد: (ب).** فقط این گزینه اتمیک است: یا هم سفارش و هم رکورد ثبت می‌شوند یا هیچ‌کدام. (الف) بین «سفارش ثبت شد» و «پاسخ Cache شد» پنجره خطا دارد.
-- طراحی: هدر `Idempotency-Key` برای `POST /api/orders` اجباری؛ جدول `IdempotencyRecords(Key, Scope, RequestHash, ResultId, CreatedAt)` با Unique index روی `(Scope, Key)`؛ Command با `IIdempotentCommand` علامت می‌خورد.
-- رفتارها: کلید تکراری + Body یکسان → همان پاسخ (201 با همان Id)؛ کلید تکراری + Body متفاوت → 422؛ دو درخواست هم‌زمان با یک کلید → یکی موفق، دیگری Unique violation → 409 (کلاینت Retry می‌کند و پاسخ ذخیره‌شده را می‌گیرد).
-- `Scope` فعلاً `CustomerId` است؛ بعد از Identity (فاز 5) از Token گرفته می‌شود. سیاست پاک‌سازی (مثلاً ۲۴ ساعت) در ADR ثبت شود.
+- طراحی: هدر `Idempotency-Key` برای `POST /api/orders` اجباری؛ جدول `IdempotencyRecords(CustomerId, Key, Fingerprint, ResultId, CreatedAt)` با کلید اصلی (Unique) روی `(CustomerId, Key)`؛ Command با `IIdempotentCommand` علامت می‌خورد.
+- رفتارها (طبق Spec 001 پس از Clarification، 2026-12-04):
+  - کلید تکراری + Body یکسان → همان پاسخ (201 با همان Id و همان `Location`) + هدر `Idempotent-Replayed: true`.
+  - کلید تکراری + Body متفاوت → 422 (`urn:salesplatform:problem:idempotency-key-reused`، [ADR-0017](../adr/0017-api-error-contract-problem-details.md)).
+  - دو درخواست هم‌زمان با یک کلید → درخواست دوم روی Unique index **منتظر** Commit اولی می‌ماند و **همان نتیجه** را می‌گیرد (نه 409). اگر اولی Rollback شود، دومی عادی ثبت می‌شود.
+- `Scope` فعلاً `CustomerId` است؛ بعد از Identity (فاز 5) از Token گرفته می‌شود.
+- **نگهداری:** کلید به اندازه عمر سفارش نگه داشته می‌شود (FK به `Orders` با `ON DELETE CASCADE`). پاک‌سازی زمانی (مثلاً ۲۴ ساعت) **ندارد**.
+- تصمیم نهایی و گزینه‌ها: [ADR-0013](../adr/0013-idempotent-commands.md) (Accepted).
 
-**DoD:** تست ارسال تکراری، Body متفاوت، و درخواست هم‌زمان.
+**DoD:** تست ارسال تکراری، Body متفاوت، 10 درخواست واقعاً هم‌زمان، و شکست ذخیره (کلید ثبت نمی‌شود).
 
 ---
 

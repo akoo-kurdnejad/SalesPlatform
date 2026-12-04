@@ -1,6 +1,6 @@
 # ADR-0011: مدل‌سازی چرخه عمر سفارش با State Pattern
 
-**وضعیت:** Accepted — با **Amendment 1** (2026-12-03، انتهای همین سند): مکانیزم بازسازی State تغییر کرد؛ خودِ State Pattern همچنان برقرار است.
+**وضعیت:** Accepted — با **Amendment 1** (2026-12-03): مکانیزم بازسازی State تغییر کرد، و **Amendment 2** (2026-12-04): Exception جدا برای وضعیت بدون کلاس State (هر دو در انتهای همین سند). خودِ State Pattern همچنان برقرار است.
 **تاریخ:** 2026-11-20 (بازسازی‌شده در 2026-11-29)
 **تصمیم‌گیرنده:** مالک پروژه
 
@@ -92,3 +92,28 @@
 - [x] `OrderState.From` و `State` Lazy در `Order`؛ حذف `RestoreState` و `OrderStateRestoration`
 - [x] تست بارگذاری با هر وضعیت (Domain و PostgreSQL)
 - [ ] Stateهای Saga (بدون تغییر نسبت به تصمیم اصلی، فاز 4)
+
+## Amendment 2 (2026-12-04): Exception جدا برای وضعیت بدون کلاس State
+
+**وضعیت:** Accepted
+**تصمیم‌گیرنده:** مالک پروژه
+**مرجع:** [فاز 1 / T3](../plans/phase-1.md) (Backlog T1)، [spec 001](../../specs/001-place-order-api/spec.md)، [ADR-0017](0017-api-error-contract-problem-details.md)
+**دامنه:** فقط نوع Exception در `OrderState.From`. State Pattern، Lazy state (Amendment 1) و `SetState` تغییری نمی‌کنند.
+
+### زمینه
+Amendment 1 می‌گوید برای وضعیت‌های بدون کلاس State، `DomainException` («Unsupported order status») هنگام اجرای یک رفتار رخ می‌دهد.
+ADR-0017 هر `DomainException` را به **422** (نقض قاعده کسب‌وکار) نگاشت می‌کند. اما این وضعیت خطای داده یا برنامه است، نه خطای کلاینت:
+کلاینت با تغییر درخواست نمی‌تواند آن را حل کند.
+
+### تصمیم
+- نوع جدید `UnsupportedOrderStatusException` در `Ordering.Domain` (`Models/Orders/Exception`) که **از `DomainException` مشتق نمی‌شود**.
+- `OrderState.From` برای وضعیت‌های بدون کلاس State آن را پرتاب می‌کند (پیام انگلیسی: `Unsupported order status '{status}'.`).
+- نتیجه HTTP طبق ADR-0017: **500** (`urn:salesplatform:problem:internal-error`)، بدون جزئیات داخلی.
+
+### پیامدها
+- بند «تغییر رفتار برای وضعیت‌های بدون کلاس State» در Amendment 1 همچنان برقرار است؛ فقط نوع Exception عوض شده است.
+- تست‌هایی که این حالت را بررسی می‌کنند (`MaterializedOrderStateTests`، `OrderConcurrencyTests`) نوع جدید را انتظار دارند.
+
+### اقدامات
+- [ ] `UnsupportedOrderStatusException` و تغییر `OrderState.From`
+- [ ] به‌روزرسانی تست‌های Domain و PostgreSQL
