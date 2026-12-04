@@ -1,0 +1,28 @@
+<Project>
+
+  <!-- Repository-wide settings first (TFM, nullable, implicit usings, CPM, CI build). -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!--
+    The in-house framework is the shared kernel of every service, so it keeps a stricter bar than service code:
+    every analyzer warning is a build error. Packaging metadata stays so the projects can still be packed.
+  -->
+  <PropertyGroup Label="Quality">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: missing XML comment. Docs are encouraged, not forced. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Packaging">
+    <IsPackable>true</IsPackable>
+    <Version>1.0.0</Version>
+    <Authors>Akoo.Kurdnejad</Authors>
+    <Company>MyCompany</Company>
+    <RepositoryUrl>https://github.com/akoo-kurdnejad/SalesPlatform</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+
+</Project>

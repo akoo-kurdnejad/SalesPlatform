@@ -1,0 +1,9 @@
+# Framework-specific analyzer tuning (inherits the repository .editorconfig; not root).
+# Carried over from the Framework repository's own .editorconfig when it was merged into SalesPlatform.
+
+[*.cs]
+# Library code: never capture the sync context (the repository root turns CA2007 off for ASP.NET service code).
+dotnet_diagnostic.CA2007.severity = warning
+
+# CA1711: "EventHandler" suffix is reserved for .NET delegates; IDomainEventHandler is an intentional DDD name.
+dotnet_diagnostic.CA1711.severity = none

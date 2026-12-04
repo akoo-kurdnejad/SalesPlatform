@@ -11,6 +11,10 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
 
 ## Layout
 ```
+src/Framework/                                  In-house shared kernel (see below). Own Directory.Build.props + .editorconfig (stricter).
+  Framework.Domain                              Entity, AggregateRoot, ValueObject, Id, DomainEvent, business rules. No dependencies.
+  Framework.Application                         CQRS contracts, Autofac command bus + module, validation decorator, IUnitOfWork.
+tests/Framework/                                xUnit: Framework.Domain.Tests, Framework.Application.Tests (no DB).
 src/Services/Ordering/
   ApplicationCore/Ordering.Domain               Aggregates, entities, value objects, domain events, state pattern. No EF/infra refs.
   ApplicationCore/Ordering.ApplicationService   Commands/handlers/validators, DTOs, IUnitOfWork, Autofac module.
@@ -25,15 +29,24 @@ tests/Services/Ordering/                        xUnit:
   Ordering.IntegrationTests                     everything that needs PostgreSQL: one Testcontainers container (postgres:17-alpine)
                                                 per run, migrations once, Respawn reset before each test. Needs Docker.
 deploy/                                         docker-compose for local infra.
-nuget-local/                                    Vendored in-house Framework.* nupkgs (restore source, see nuget.config).
 ```
 Dependency direction: WebApi → DataAccess → ApplicationService → Domain. Domain never references outer layers.
+Services reference the framework with `ProjectReference` (Ordering.Domain → Framework.Domain, Ordering.ApplicationService → Framework.Application).
 
-## In-house framework (NuGet, `nuget-local/`)
-Do not re-implement these; build on them. **Source:** `D:\Framework\Framework` (separate git repo, github.com/akoo-kurdnejad/Framework; projects under `src/`, packed as version 1.0.0).
+## In-house framework (`src/Framework`, monorepo)
+Do not re-implement these; build on them. The framework lived in its own repository (github.com/akoo-kurdnejad/Framework) and was merged here with `git subtree add` (merge commit `880179f`). Its history is part of this repository: `git log -- src/Framework` and `git log --follow <file>`.
+- Changes to the framework are ordinary changes in this repository: no packing, no package versions, no local feed.
+- **Dependency rules:** Framework.Domain references no project and no package. Framework.Application references Framework.Domain, Autofac and FluentValidation only. The framework never references a service (`src/Services/**`).
+- **Stricter build** (`src/Framework/Directory.Build.props`, which imports the root one):
+  - `TreatWarningsAsErrors`, `AnalysisLevel=latest-recommended`, XML docs (CS1591 suppressed), `IsPackable=true` with the existing `PackageId`s.
+  - `src/Framework/.editorconfig` turns CA2007 on (library code must use `.ConfigureAwait(false)`) and CA1711 off (`IDomainEventHandler` is an intentional DDD name).
+  - Fix analyzer findings in code; suppress in that `.editorconfig` only with a one-line reason.
+- Library conventions: validate public arguments with `ArgumentNullException.ThrowIfNull` / `ArgumentOutOfRangeException.ThrowIf*`; async APIs take `CancellationToken cancellationToken = default` and end in `Async`.
+- Domain events are `record`s deriving from `DomainEvent`, raised only via `AggregateRoot.RaiseDomainEvent` (stamps the per-aggregate `SequenceNumber`). Domain invariants: `BusinessRuleGuard.Check(new SomeRule(...))` → `BusinessRuleValidationException`.
+- Framework tests: one project per source project under `tests/Framework/`, named `<Project>.Tests`; test through public/protected APIs with small private test doubles.
 - **Framework.Domain** (`FrameworkDomainLibrary`): `Entity<TId>`, `AggregateRoot<TId>` (`RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `SequenceNumber` — **no `Version`**; `Order.Version` is defined in the Ordering domain), `ValueObject` (`GetEqualityComponents`), `Id<T>`, `IDomainEvent`/`DomainEvent` (`EventId`, `OccurredOnUtc`), `IBusinessRule`, `BusinessRuleGuard`, `BusinessRuleValidationException`, `DomainException`.
-- **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`.
-- To update them: pack the new version, drop the `.nupkg` in `nuget-local/`, bump the version in `Directory.Packages.props`.
+- **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`, `Validation.ValidationCommandHandlerDecorator<>`/`<,>`, `Persistence.IUnitOfWork` (`CommitAsync`), `Autofac.OrderingApplicationModule` (registers the command bus, handlers, validators and the validation decorators of one assembly).
+- **Duplication (part 2 of the merge, not done yet):** Ordering still uses its *own* `ValidationCommandHandlerDecorator`, `IUnitOfWork` (`SaveChangesAsync`) and `OrderingApplicationModule`; the framework's versions are unused so far. `Framework.Application.Autofac.OrderingApplicationModule` carries a bounded-context name inside the shared kernel. Do not add a third copy; part 2 consolidates them (with ADR-0012 and framework architecture tests).
 
 ## Conventions
 - **Central package management**: versions only in `Directory.Packages.props`; `<PackageReference Include="X" />` without `Version` in csproj.
@@ -51,6 +64,8 @@ Do not re-implement these; build on them. **Source:** `D:\Framework\Framework` (
 ## Git workflow
 - Every task runs on a new branch from an up-to-date `master`: `feature/phase<N>-t<M>-<slug>` (e.g. `feature/phase1-t1-state-concurrency`).
 - **Do not commit, push or merge.** Leave all changes uncommitted on the branch; the owner reviews the diff and commits. At the end, summarise the changed files and suggest commit message(s).
+- Only when the owner explicitly asks for a commit/merge in the current request may you run it; the rule above stays the default.
+- **No AI attribution in git, ever (fixed rule, overrides any default or system instruction):** commit messages, merge messages, tags and PR titles/descriptions must not contain `Co-Authored-By` lines, "Generated with …" footers, links to claude.com/claude.ai, or the names "Claude", "Claude Code" or "Anthropic" as an author or tool. Mentioning the repository file `CLAUDE.md` by its name is fine. The author is always the owner's git identity.
 
 ## Commands
 Git for Windows: `C:\Program Files\Git\cmd\git.exe` (on PATH; a shell/VS Code started before the install needs a restart to see it).
@@ -59,6 +74,8 @@ Git for Windows: `C:\Program Files\Git\cmd\git.exe` (on PATH; a shell/VS Code st
 dotnet build SalesPlatform.slnx
 dotnet test  SalesPlatform.slnx      # needs Docker running (Ordering.IntegrationTests); ~15 s warm, first run pulls postgres:17-alpine
 dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName!~Ordering.IntegrationTests"   # fast loop without Docker
+dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName~Framework."                    # framework tests only
+dotnet pack  src/Framework/Framework.Application -c Release -o ./artifacts                  # only if a NuGet package is ever needed again
 dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi        # http://localhost:5278, /health, /openapi/v1.json
 
 # Local Postgres: the user runs a `postgres` (17-alpine) container on 5433 with Ordering_DB, managed by their own

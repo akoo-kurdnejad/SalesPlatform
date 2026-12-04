@@ -34,21 +34,47 @@ In Development, EF Core migrations are applied on startup.
 
 ## Repository layout
 ```
+src/Framework/                                  in-house building blocks shared by every service
+  Framework.Domain                              Entity, AggregateRoot, ValueObject, Id, DomainEvent, business rules
+  Framework.Application                         CQRS contracts, Autofac command bus, validation decorator, IUnitOfWork
 src/Services/<Context>/
   ApplicationCore/<Context>.Domain              domain model
   ApplicationCore/<Context>.ApplicationService  commands, queries, validators
   Infrastructure/<Context>.DataAccess           EF Core, repositories, outbox
   EndPoints/<Context>.WebApi                    HTTP host
+tests/Framework/                                framework tests
 tests/Services/<Context>/                       tests per context
 deploy/                                         docker-compose
-nuget-local/                                    in-house Framework.* packages
 ```
 
+## In-house framework
+`src/Framework` holds the DDD + CQRS building blocks every service builds on. It used to be a separate repository
+(github.com/akoo-kurdnejad/Framework); its full history was merged here with `git subtree`, and services now reference it
+as projects, so a framework change and the service code that uses it are one change and one build.
+
+| Project (package id) | Contents |
+|---|---|
+| `Framework.Domain` (`FrameworkDomainLibrary`) | `Entity<TId>`, `AggregateRoot<TId>`, `ValueObject`, `Id<T>`, `DomainEvent`, `IBusinessRule` / `BusinessRuleGuard` |
+| `Framework.Application` (`FrameworkApplicationLibrary`) | `ICommand` / `ICommandHandler` / `ICommandBus`, `IQuery` / `IQueryHandler` / `IQueryBus`, `IDomainEventHandler`, Autofac command bus, validation decorator, `IUnitOfWork` |
+
+Any FluentValidation `AbstractValidator<TCommand>` in an application assembly registered with the framework's Autofac module
+runs automatically before the command handler:
+
+```csharp
+public sealed class PlaceOrderValidator : AbstractValidator<PlaceOrder>
+{
+    public PlaceOrderValidator() => RuleFor(c => c.Customer).NotEmpty();
+}
+```
+
+The framework builds with stricter settings than service code (warnings are errors, `latest-recommended` analyzers); see
+`src/Framework/Directory.Build.props`. It is still packable (`dotnet pack src/Framework/<Project>`) should a package ever be needed.
+
 ## Build configuration
-- `Directory.Build.props` — shared project settings (target framework, nullable, analyzers).
+- `Directory.Build.props` — shared project settings (target framework, nullable, analyzers); `src/Framework/Directory.Build.props` adds the framework's stricter rules.
 - `Directory.Packages.props` — every NuGet version, in one place.
-- `nuget.config` — nuget.org plus `nuget-local/` for `FrameworkDomainLibrary` / `FrameworkApplicationLibrary`.
-- `.editorconfig` — formatting and naming conventions.
+- `nuget.config` — nuget.org only.
+- `.editorconfig` — formatting and naming conventions (`src/Framework/.editorconfig` adds framework analyzer tuning).
 - `.github/workflows/ci.yml` — restore, build and test on every push and PR to `master`.
 
 ## Database migrations

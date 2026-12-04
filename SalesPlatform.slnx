@@ -36,6 +36,11 @@
     <File Path="docs/adr/0011-order-lifecycle-state-pattern.md" />
   </Folder>
   <Folder Name="/src/" />
+  <Folder Name="/src/Framework/">
+    <File Path="src/Framework/Directory.Build.props" />
+    <Project Path="src/Framework/Framework.Application/Framework.Application.csproj" />
+    <Project Path="src/Framework/Framework.Domain/Framework.Domain.csproj" />
+  </Folder>
   <Folder Name="/src/Services/" />
   <Folder Name="/src/Services/Ordering/" />
   <Folder Name="/src/Services/Ordering/ApplicationCore/">
@@ -49,6 +54,10 @@
     <Project Path="src/Services/Ordering/Infrastructure/Ordering.DataAccess/Ordering.DataAccess.csproj" Id="5cdf1dee-81c4-4097-8aae-fbb7f7afef8e" />
   </Folder>
   <Folder Name="/tests/" />
+  <Folder Name="/tests/Framework/">
+    <Project Path="tests/Framework/Framework.Application.Tests/Framework.Application.Tests.csproj" />
+    <Project Path="tests/Framework/Framework.Domain.Tests/Framework.Domain.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/Services/" />
   <Folder Name="/tests/Services/Ordering/">
     <Project Path="tests/Services/Ordering/Ordering.ApplicationService.Tests/Ordering.ApplicationService.Tests.csproj" />

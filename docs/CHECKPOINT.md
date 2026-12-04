@@ -7,7 +7,9 @@
 - **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)).
   - ✅ T1 (State + Concurrency) در `master` است.
   - ✅ T2 (زیرساخت تست) در `master` است.
-  - بعدی: **T3** (`POST /api/orders`، با Spec Kit).
+  - **ادغام Framework در Monorepo، بخش 1** (انتقال و سیم‌کشی): پیاده‌سازی شده روی Branch `feature/phase1-framework-monorepo` و منتظر Review و Commit مالک پروژه است.
+    ⏳ **بخش 2 باقی است**: حذف کد تکراری، ADR-0012 و Architecture testهای Framework.
+  - بعدی: بخش 2 ادغام Framework، سپس **T3** (`POST /api/orders`، با Spec Kit).
   - فاز 0 کامل است.
 - **CI:** سبز روی `master` ([GitHub Actions](https://github.com/akoo-kurdnejad/SalesPlatform/actions))
 - **Tech Stack:** .NET 10، EF Core 10 (`Npgsql`)، PostgreSQL 15 (Docker Desktop)، Autofac، FluentValidation، xUnit — DDD / Clean Architecture / CQRS
@@ -57,10 +59,12 @@
 
 ## Framework اختصاصی
 
-در `SalesPlatform` از Framework شخصی استفاده می‌شود و مفاهیم پایه آن دوباره ساخته نمی‌شوند ([ADR-0005](adr/0005-in-house-framework-as-shared-kernel.md)).
-- **سورس:** `D:\Framework\Framework` (ریپوی جدا: `github.com/akoo-kurdnejad/Framework`)
-- **مصرف:** پکیج NuGet نسخه `1.0.0` از پوشه `nuget-local/` همین ریپو (`nuget.config`).
-- **هشدار:** هر تغییر در Framework نیاز به **نسخه جدید** دارد؛ با همان `1.0.0`، Cache محلی NuGet نسخه قدیمی را نگه می‌دارد.
+در `SalesPlatform` از Framework شخصی استفاده می‌شود و مفاهیم پایه آن دوباره ساخته نمی‌شوند ([ADR-0005](adr/0005-in-house-framework-as-shared-kernel.md)؛ در بخش 2 با ADR-0012 جایگزین می‌شود).
+- **سورس:** داخل همین ریپو، در `src/Framework/` با تست‌های `tests/Framework/`.
+  - ریپوی جدای `github.com/akoo-kurdnejad/Framework` با `git subtree add` و تاریخچه کامل وارد شد (Merge commit `880179f`، از `master` آن ریپو در `29f998b`).
+- **مصرف:** `ProjectReference`، نه پکیج NuGet. `nuget-local/` و منبع محلی NuGet حذف شدند. تغییر Framework بدون Pack و نسخه‌گذاری در همان Build دیده می‌شود.
+- **Build سخت‌گیرانه‌تر:** `src/Framework/Directory.Build.props` (`TreatWarningsAsErrors`، `latest-recommended`، XML docs، `IsPackable`) و `src/Framework/.editorconfig` (CA2007 روشن، CA1711 خاموش).
+- **منتقل نشدند:** `Framework.Core` و `Framework.Messaging.Abstractions` (خالی بودند)، `Framework.sln`، CI و `global.json` ریپوی قدیمی.
 
 ### `Framework.Domain` (پکیج `FrameworkDomainLibrary`)
 - `Entity<TId>`
@@ -85,10 +89,13 @@
 - `IQueryBus`
 - `IDomainEventHandler`
 - `IDomainEventDispatcher`
+- `ValidationCommandHandlerDecorator<>` / `<,>` (FluentValidation)
+- `IUnitOfWork` (`CommitAsync`)
+- `OrderingApplicationModule` (Autofac: ثبت CommandBus، Handlerها، Validatorها و Decoratorها). نامش بخش 2 تغییر می‌کند.
 
-### سایر بخش‌های Framework
-- `Framework.Core` *(فعلاً خالی)*
-- `Framework.Messaging.Abstractions` *(فعلاً خالی — محل Publisher/Consumer در فاز 2)*
+> **تکرار (بخش 2):** Ordering هنوز Decorator، `IUnitOfWork` (`SaveChangesAsync`) و `OrderingApplicationModule` خودش را دارد. نسخه‌های Framework فعلاً استفاده نمی‌شوند.
+>
+> Messaging abstractions (فاز 2) هر وقت لازم شد به‌صورت پروژه جدید در `src/Framework/` ساخته می‌شود.
 
 ---
 
@@ -155,7 +162,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 
 ### Ordering — WebApi / زیرساخت توسعه
 - [x] Host با Autofac، Health check PostgreSQL (`/health`)، OpenAPI، اجرای Migration در Development
-- [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` + `nuget-local/`
+- [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` (فقط nuget.org؛ `nuget-local/` با ادغام Framework حذف شد)
 - [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
 - [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`ea353fd` build، `b329fa1` fix، `c232e09` test، `2e0683d` docs). هر Commit جداگانه build و تست شده است.
 - [x] **فاز 1 / T2، زیرساخت تست** (در `master`): ۱۰۷ تست، همه همیشه اجرا می‌شوند (هیچ Skip):
@@ -176,7 +183,13 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - **Outbox منتشر نمی‌شود:** Worker انتشار وجود ندارد و ردیف‌ها جمع می‌شوند (فاز 2.4). Inbox هنوز استفاده نمی‌شود (فاز 2.5).
 - **Stateهای Saga نداریم:** `StockReserved` / `AwaitingPayment` / `PaymentSuccess` / `PaymentFailed` / `StockFailed` کلاس State ندارند. سفارش با این وضعیت‌ها بارگذاری می‌شود، اما هر رفتاری روی آن خطا می‌دهد (فاز 4).
 - **Conflict هنوز به 409 نگاشت نمی‌شود:** `DbUpdateConcurrencyException` فعلاً 500 است (فاز 1 / T3).
-- **`SequenceNumber` (Framework):** ذخیره نمی‌شود و پس از بارگذاری از صفر شروع می‌شود. پیشنهاد: انتقال `Version` به `AggregateRoot` در Framework 1.1.0 و تصمیم درباره `SequenceNumber` در همان نسخه.
+- **`SequenceNumber` (Framework):** ذخیره نمی‌شود و پس از بارگذاری از صفر شروع می‌شود. پیشنهاد: انتقال `Version` به `AggregateRoot` در Framework (حالا داخل همین ریپو) و تصمیم درباره `SequenceNumber` در همان تغییر.
+- **ادغام Framework، بخش 2 باقی است:**
+  - حذف تکرار: Decorator، `IUnitOfWork` و Autofac module در Ordering ← نسخه Framework.
+  - تغییر نام `OrderingApplicationModule` در Framework.
+  - ADR-0012 (Monorepo با ProjectReference، جایگزین ADR-0005) و شماره‌گذاری دوباره ADRهای plan و ROADMAP.
+  - Architecture testهای Framework: بدون وابستگی به Services، Framework.Domain بدون Autofac/EF، و هیچ نوعی با نام Bounded Context.
+  - تا آن موقع ADR-0005 هنوز روش قدیمی (پکیج و `nuget-local`) را توصیف می‌کند.
 - **امنیت:** قیمت و نام کالا از Request می‌آیند و Endpoint تا ساخت Basket/Pricing «داخلی» است.
 - **امنیت:** پسورد قدیمی Postgres که در تاریخچه git ریپوی عمومی است، از 2026-12-03 بی‌اعتبار است (Rotate شد، فاز 0.2).
 
@@ -186,7 +199,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
 1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ✅ 0.2، Rotate پسورد Postgres (2026-12-03).
-2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← **T3** `POST /api/orders` + ProblemDetails ← T4 Idempotency ← T5 Query و Cancel/Confirm ← T6 Observability.
+2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ادغام Framework (بخش 1 در Review، **بخش 2** بعدی) ← **T3** `POST /api/orders` + ProblemDetails ← T4 Idempotency ← T5 Query و Cancel/Confirm ← T6 Observability.
 
 ---
 
