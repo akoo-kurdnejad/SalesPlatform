@@ -5,14 +5,9 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
-  <!-- In-house framework (nuget-local/) -->
+  <!-- Application (Autofac is used directly by src/Framework/Framework.Application) -->
   <ItemGroup>
-    <PackageVersion Include="FrameworkDomainLibrary" Version="1.0.0" />
-    <PackageVersion Include="FrameworkApplicationLibrary" Version="1.0.0" />
-  </ItemGroup>
-
-  <!-- Application -->
-  <ItemGroup>
+    <PackageVersion Include="Autofac" Version="9.3.4" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="Autofac.Extensions.DependencyInjection" Version="11.0.2" />
   </ItemGroup>

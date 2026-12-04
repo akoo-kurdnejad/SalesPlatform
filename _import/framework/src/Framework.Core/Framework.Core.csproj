@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <PropertyGroup>
-    <PackageId>FrameworkCoreLibrary</PackageId>
-    <Description>این پکیج شامل ابسترکشن های کلی پروژه که در لایه بیزینس استفاده میشود</Description>
-  </PropertyGroup>
-
-</Project>
