@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Ordering.ApplicationService.Common;
+using Framework.Application.Persistence;
 using Ordering.DataAccess;
 using Ordering.DataAccess.Messaging;
 using Ordering.Domain.Models.Orders.Creation;
@@ -32,7 +32,7 @@ public class OrderPersistenceTests(PostgresFixture fixture) : PostgresTestBase(f
             DateTimeOffset.UtcNow);
 
         await scope.ServiceProvider.GetRequiredService<IOrderRepository>().AddAsync(order, default);
-        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
         return order.Id;
     }
 
@@ -75,7 +75,7 @@ public class OrderPersistenceTests(PostgresFixture fixture) : PostgresTestBase(f
         {
             var order = (await scope.ServiceProvider.GetRequiredService<IOrderRepository>().GetByIdAsync(id, default))!;
             order.Confirm();
-            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
         }
 
         using (var scope = Factory.Services.CreateScope())
@@ -98,7 +98,7 @@ public class OrderPersistenceTests(PostgresFixture fixture) : PostgresTestBase(f
         {
             var order = (await scope.ServiceProvider.GetRequiredService<IOrderRepository>().GetByIdAsync(id, default))!;
             order.AddItem(Item(price: 5m, quantity: 3));
-            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
         }
 
         using (var scope = Factory.Services.CreateScope())

@@ -8,8 +8,7 @@ namespace Ordering.WebApi.Extensions
     {
         public static void AddOrderingModules(this ContainerBuilder containerBuilder)
         {
-            var applicationAssembly = typeof(OrderingApplicationModule).Assembly;
-            containerBuilder.RegisterModule(new OrderingApplicationModule(applicationAssembly));
+            containerBuilder.RegisterModule(new OrderingApplicationModule());
             containerBuilder.RegisterModule(new OrderingPersistenceModule());
         }
     }

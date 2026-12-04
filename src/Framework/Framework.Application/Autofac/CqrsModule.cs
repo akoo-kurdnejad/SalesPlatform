@@ -7,11 +7,16 @@ using Module = Autofac.Module;
 
 namespace Framework.Application.Autofac
 {
-    public sealed class OrderingApplicationModule : Module
+    /// <summary>
+    /// Registers the CQRS plumbing of one application assembly: <see cref="ICommandBus"/>, every command handler,
+    /// every FluentValidation validator, and the validation decorator around each command handler.
+    /// A bounded context registers it from its own application module and adds only context-specific registrations.
+    /// </summary>
+    public sealed class CqrsModule : Module
     {
         private readonly Assembly _applicationAssembly;
 
-        public OrderingApplicationModule(Assembly applicationAssembly)
+        public CqrsModule(Assembly applicationAssembly)
         {
             _applicationAssembly = applicationAssembly
                 ?? throw new ArgumentNullException(nameof(applicationAssembly));

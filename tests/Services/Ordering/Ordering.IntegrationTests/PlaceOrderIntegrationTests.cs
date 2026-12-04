@@ -1,7 +1,7 @@
 using Framework.Application.Commands;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Ordering.ApplicationService.Common;
+using Framework.Application.Persistence;
 using Ordering.ApplicationService.DTOs.Orders;
 using Ordering.ApplicationService.Features.Orders.Commands;
 using Ordering.DataAccess;
@@ -46,7 +46,7 @@ public class PlaceOrderIntegrationTests(PostgresFixture fixture) : PostgresTestB
             Assert.Equal(order.ShippingAddress, order.BillingAddress);
 
             order.Confirm();
-            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
         }
 
         using (var scope = Factory.Services.CreateScope())

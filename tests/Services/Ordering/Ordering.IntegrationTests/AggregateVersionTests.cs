@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Ordering.ApplicationService.Common;
+using Framework.Application.Persistence;
 using Ordering.DataAccess;
 using Ordering.DataAccess.Interceptors;
 using Ordering.Domain.Models.Orders.Creation;
@@ -30,7 +30,7 @@ public class AggregateVersionTests(PostgresFixture fixture) : PostgresTestBase(f
             DateTimeOffset.UtcNow);
 
         await scope.ServiceProvider.GetRequiredService<IOrderRepository>().AddAsync(order, default);
-        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().CommitAsync();
         return order.Id;
     }
 

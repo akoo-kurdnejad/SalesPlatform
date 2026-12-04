@@ -1,4 +1,4 @@
-﻿using Ordering.ApplicationService.Common;
+﻿using Framework.Application.Persistence;
 
 namespace Ordering.DataAccess.Base
 {
@@ -11,7 +11,7 @@ namespace Ordering.DataAccess.Base
             _dbContext = dbContext;
         }
 
-        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        public Task<int> CommitAsync(CancellationToken cancellationToken = default)
         {
             return _dbContext.SaveChangesAsync(cancellationToken);
         }

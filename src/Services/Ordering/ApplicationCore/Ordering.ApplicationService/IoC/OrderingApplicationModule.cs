@@ -1,35 +1,18 @@
 ﻿using Autofac;
-using FluentValidation;
-using Framework.Application.Commands;
-using Ordering.ApplicationService.Decorators;
-using System.Reflection;
+using Framework.Application.Autofac;
 
 namespace Ordering.ApplicationService.IoC
 {
+    /// <summary>
+    /// Ordering's application-layer registrations. The CQRS plumbing (command bus, handlers, validators and the
+    /// validation decorator) comes from the framework's <see cref="CqrsModule"/>; only Ordering-specific
+    /// registrations belong here (none yet).
+    /// </summary>
     public sealed class OrderingApplicationModule : Autofac.Module
     {
-        private readonly Assembly _applicationAssembly;
-
-        public OrderingApplicationModule(Assembly applicationAssembly)
-        {
-            _applicationAssembly = applicationAssembly;
-        }
-
         protected override void Load(ContainerBuilder builder)
         {
-            builder
-                .RegisterAssemblyTypes(_applicationAssembly)
-                .AsClosedTypesOf(typeof(IValidator<>))
-                .AsImplementedInterfaces()
-                .InstancePerLifetimeScope();
-
-            builder
-                .RegisterAssemblyTypes(_applicationAssembly)
-                .AsClosedTypesOf(typeof(ICommandHandler<,>))
-                .AsImplementedInterfaces()
-                .InstancePerLifetimeScope();
-
-            builder.RegisterGenericDecorator(typeof(ValidationCommandHandlerDecorator<,>), typeof(ICommandHandler<,>));
+            builder.RegisterModule(new CqrsModule(typeof(OrderingApplicationModule).Assembly));
         }
     }
 }

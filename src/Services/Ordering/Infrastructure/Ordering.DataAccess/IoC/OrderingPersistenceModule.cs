@@ -1,5 +1,5 @@
 ﻿using Autofac;
-using Ordering.ApplicationService.Common;
+using Framework.Application.Persistence;
 using Ordering.DataAccess.Base;
 using Ordering.DataAccess.Ef.Repositories;
 using Ordering.DataAccess.Interceptors;

@@ -1,5 +1,5 @@
 ﻿using Framework.Application.Commands;
-using Ordering.ApplicationService.Common;
+using Framework.Application.Persistence;
 using Ordering.ApplicationService.DTOs.Orders;
 using Ordering.Domain.Models.Orders.Creation;
 using Ordering.Domain.Models.Orders.Entities;
@@ -34,7 +34,7 @@ namespace Ordering.ApplicationService.Features.Orders.Commands
 
             var order = Order.Create(customerId, shippingAddress, billingAddress, orderItemInputs, timeProvider.GetUtcNow());
             await orderRepository.AddAsync(order, cancellationToken);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await unitOfWork.CommitAsync(cancellationToken);
 
             return order.Id.Value;
         }

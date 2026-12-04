@@ -83,8 +83,11 @@ public class LayerDependencyTests
     [Fact]
     public void Rule_detects_a_real_dependency_on_an_inner_layer()
     {
-        Assert.False(MustNotDependOn(DataAccessLayer, ApplicationLayer).HasNoViolations(Architecture));
+        // Pairs that really depend on each other today. (DataAccess no longer uses ApplicationService types:
+        // its UnitOfWork implements the framework's IUnitOfWork since the framework deduplication.)
+        Assert.False(MustNotDependOn(DataAccessLayer, DomainLayer).HasNoViolations(Architecture));
         Assert.False(MustNotDependOn(ApplicationLayer, DomainLayer).HasNoViolations(Architecture));
+        Assert.False(MustNotDependOn(WebApiLayer, ApplicationLayer).HasNoViolations(Architecture));
         Assert.False(MustNotDependOn(WebApiLayer, DataAccessLayer).HasNoViolations(Architecture));
     }
 }

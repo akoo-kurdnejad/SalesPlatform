@@ -55,7 +55,7 @@ public class AutofacCommandBusTests
     private static ILifetimeScope BuildScope()
     {
         var builder = new ContainerBuilder();
-        builder.RegisterModule(new OrderingApplicationModule(typeof(AutofacCommandBusTests).Assembly));
+        builder.RegisterModule(new CqrsModule(typeof(AutofacCommandBusTests).Assembly));
         builder.RegisterType<HandledCommands>().AsSelf().InstancePerLifetimeScope();
         return builder.Build().BeginLifetimeScope();
     }
