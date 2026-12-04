@@ -85,6 +85,9 @@ dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName~Framework."        
 dotnet pack  src/Framework/Framework.Application -c Release -o ./artifacts                  # only if a NuGet package is ever needed again
 dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi        # http://localhost:5278, /health, /openapi/v1.json
 
+# Spec Kit (pilot for phase 1 T3/T4) — pinned to 1.4.7; constitution: .specify/memory/constitution.md
+uv tool install specify-cli==1.4.7    # then `uv tool update-shell` once; init was run with --integration claude --script ps --ignore-agent-tools
+
 # Local Postgres: the user runs a `postgres` (17-alpine) container on 5433 with Ordering_DB, managed by their own
 # compose file outside this repo (D:\docker\docker-compose-postgres.yml, together with pgAdmin on :8888).
 # deploy/docker-compose.yml is for fresh machines only — it would collide on port 5433 here.
