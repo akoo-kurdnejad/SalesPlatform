@@ -56,6 +56,7 @@
   <Folder Name="/tests/" />
   <Folder Name="/tests/Framework/">
     <Project Path="tests/Framework/Framework.Application.Tests/Framework.Application.Tests.csproj" />
+    <Project Path="tests/Framework/Framework.ArchitectureTests/Framework.ArchitectureTests.csproj" />
     <Project Path="tests/Framework/Framework.Domain.Tests/Framework.Domain.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Services/" />
