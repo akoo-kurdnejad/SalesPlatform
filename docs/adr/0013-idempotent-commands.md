@@ -35,7 +35,8 @@
 2. **Decorator**: `IdempotentCommandHandlerDecorator<TCommand, TResult>` با قید Generic، که فقط روی همین Commandها اعمال می‌شود.
    - `CqrsModule` آن را ثبت می‌کند. زنجیره: `Validation → Idempotency → Handler`.
    - درخواست نامعتبر هرگز کلید را مصرف نمی‌کند.
-3. **Fingerprint**: SHA-256 روی JSON کانونی Command، بدون کلید، با ترتیب ثابت فیلدها و اقلام به ترتیب ارسال و `decimal` نرمال‌شده.
+3. **Fingerprint**: SHA-256 روی JSON کانونی Command، بدون کلید و Scope، با Propertyهای هر Object (Command و انواع تودرتو) مرتب‌شده به ترتیب Ordinal نامشان، اقلام به ترتیب ارسال و `decimal` نرمال‌شده.
+   - ترتیب تعریف Propertyها بی‌اثر است؛ تغییر نام (یا افزودن و حذف) یک Property اثرانگشت را عوض می‌کند و نسخه جدید Fingerprint می‌خواهد.
    - با پیشوند نسخه (`v1:`) ذخیره می‌شود. هرگز روی متن خام بدنه HTTP حساب نمی‌شود.
 4. **ذخیره اتمیک**:
    - Decorator اگر سابقه‌ای نیابد، درخواست در انتظار را در `IdempotencyContext` (Scoped) می‌گذارد.
@@ -92,7 +93,7 @@
   - Framework.Application بزرگ‌تر می‌شود (namespace `Idempotency`).
   - `UnitOfWork` و DataAccess هر سرویس باید `IIdempotencyStore`، ذخیره درخواست در انتظار و ترجمه `23505` را پیاده کنند.
     یک الگوی تکرارشونده است؛ اگر سرویس دوم آن را عیناً تکرار کرد، Base class در Framework بررسی می‌شود.
-  - ترتیب Propertyهای Command بخشی از قرارداد Fingerprint می‌شود. تغییر آن یعنی نسخه جدید Fingerprint.
+  - نام Propertyهای Command و انواع تودرتوی آن بخشی از قرارداد Fingerprint می‌شود (ترتیبشان نه). تغییر نام یعنی نسخه جدید Fingerprint.
 - **باید بعداً بازبینی شود:**
   - **فاز 5 (Identity)**: Scope از Token می‌آید، نه از بدنه.
   - **Commandهای غیر ایجادکننده**: گسترش برای نتیجه غیر `Guid`.

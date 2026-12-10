@@ -108,21 +108,21 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T012 [P] `T.FwApp/Idempotency/IdempotencyFingerprintTests.cs` (R4)، با یک Record تستی خصوصی که `IIdempotentCommand` است و فهرست تودرتو دارد:
+- [X] T012 [P] `T.FwApp/Idempotency/IdempotencyFingerprintTests.cs` (R4)، با یک Record تستی خصوصی که `IIdempotentCommand` است و فهرست تودرتو دارد:
   - خروجی ثابت با پیشوند `v1:` و طول 67.
   - `IdempotencyKey` روی هش اثر ندارد.
   - `1.5m` و `1.50m` هش برابر می‌دهند.
   - تغییر ترتیب اقلام هش را عوض می‌کند.
   - تغییر حروف یا فاصله یک رشته هش را عوض می‌کند.
   - `null` و رشته خالی هش متفاوت دارند.
-- [ ] T013 [P] `T.FwApp/Idempotency/IdempotentCommandHandlerDecoratorTests.cs`، با Fake خصوصی `IIdempotencyStore` و Handler شمارنده:
+- [X] T013 [P] `T.FwApp/Idempotency/IdempotentCommandHandlerDecoratorTests.cs`، با Fake خصوصی `IIdempotencyStore` و Handler شمارنده:
   - سابقه نیست: `Pending` تنظیم می‌شود و Handler یک بار اجرا می‌شود.
   - سابقه با Fingerprint برابر: Handler اجرا **نمی‌شود**، `ResultId` برمی‌گردد و `WasReplayed == true`.
   - Fingerprint نابرابر: `IdempotencyKeyReusedException`.
   - Handler یا Commit `IdempotencyKeyConflictException` می‌دهد، `FindCommittedAsync` برابر برمی‌گرداند: Replay.
   - همان حالت با Fingerprint نابرابر: `IdempotencyKeyReusedException`.
   - همان حالت ولی `FindCommittedAsync` → `null`: Exception اصلی دوباره پرتاب می‌شود.
-- [ ] T014 [P] `T.FwApp/Idempotency/CqrsModuleIdempotencyTests.cs`، با Container واقعی Autofac، `CqrsModule` روی Assembly تست و Fake store ثبت‌شده:
+- [X] T014 [P] `T.FwApp/Idempotency/CqrsModuleIdempotencyTests.cs`، با Container واقعی Autofac، `CqrsModule` روی Assembly تست و Fake store ثبت‌شده:
   - برای Command Idempotent، زنجیره دقیقاً این است: `ValidationCommandHandlerDecorator` → `IdempotentCommandHandlerDecorator` → Handler.
   - برای Command غیر Idempotent، Decorator Idempotency **نیست**.
   - هر Decorator دقیقاً یک بار.
@@ -130,35 +130,35 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 ### پیاده‌سازی
 
-- [ ] T015 [P] `FwApp/Idempotency/IIdempotentCommand.cs` (`string IdempotencyKey`، `Guid IdempotencyScope`) و
+- [X] T015 [P] `FwApp/Idempotency/IIdempotentCommand.cs` (`string IdempotencyKey`، `Guid IdempotencyScope`) و
   `FwApp/Idempotency/IdempotencyEntry.cs` (`sealed record IdempotencyEntry(string Fingerprint, Guid ResultId)`).
-- [ ] T016 [P] `FwApp/Idempotency/IdempotencyFingerprint.cs`: `public static string Compute(IIdempotentCommand command)`.
+- [X] T016 [P] `FwApp/Idempotency/IdempotencyFingerprint.cs`: `public static string Compute(IIdempotentCommand command)`.
   - `System.Text.Json` با گزینه‌های ثابت: ترتیب اعلام Propertyها و بدون Indent.
   - حذف `IdempotencyKey` و `IdempotencyScope`.
   - `JsonConverter<decimal>` که صفرهای انتهایی را حذف می‌کند.
   - SHA-256 روی UTF-8 و خروجی `"v1:" + hex` با حروف کوچک (data-model.md §5، research R4).
-- [ ] T017 [P] `FwApp/Idempotency/IdempotencyContext.cs`: کلاس Scoped با:
+- [X] T017 [P] `FwApp/Idempotency/IdempotencyContext.cs`: کلاس Scoped با:
   - `Begin(Guid scope, string key, string fingerprint)`
   - `PendingRecord? Pending` (Record شامل Scope، Key و Fingerprint)
   - `MarkReplayed()` و `bool WasReplayed`
   - Begin دوم در یک Scope `InvalidOperationException` می‌دهد.
-- [ ] T018 [P] `FwApp/Idempotency/IIdempotencyStore.cs`، با دو متد:
+- [X] T018 [P] `FwApp/Idempotency/IIdempotencyStore.cs`، با دو متد:
   - `FindAsync(Guid scope, string key, CancellationToken)`
   - `FindCommittedAsync(Guid scope, string key, CancellationToken)`؛ هر دو `Task<IdempotencyEntry?>`.
-- [ ] T019 [P] `FwApp/Idempotency/IdempotencyKeyConflictException.cs` و `FwApp/Idempotency/IdempotencyKeyReusedException.cs`:
+- [X] T019 [P] `FwApp/Idempotency/IdempotencyKeyConflictException.cs` و `FwApp/Idempotency/IdempotencyKeyReusedException.cs`:
   - هر دو `sealed` و مستقیم از `Exception`، نه `DomainException`.
   - `Reused` شامل Scope و Key، بدون محتوای درخواست.
-- [ ] T020 `FwApp/Idempotency/IdempotentCommandHandlerDecorator.cs`:
+- [X] T020 `FwApp/Idempotency/IdempotentCommandHandlerDecorator.cs`:
   - `IdempotentCommandHandlerDecorator<TCommand, TResult> : ICommandHandler<TCommand, TResult> where TCommand : ICommand<TResult>, IIdempotentCommand`.
   - در سازنده (static check)، اگر `TResult != Guid`، `InvalidOperationException` بده.
   - منطق طبق data-model.md §5 «رفتار Decorator». پیش‌نیاز: T015 تا T019.
-- [ ] T021 در `FwApp/Autofac/CqrsModule.cs`:
+- [X] T021 در `FwApp/Autofac/CqrsModule.cs`:
   - `IdempotencyContext` را با `InstancePerLifetimeScope` ثبت کن.
   - `RegisterGenericDecorator(typeof(IdempotentCommandHandlerDecorator<,>), typeof(ICommandHandler<,>))` را **قبل** از دو خط Validation ثبت کن، تا Validation بیرونی‌ترین بماند.
   - XML doc کلاس را به‌روز کن. پیش‌نیاز: T020.
-- [ ] T022 `dotnet test SalesPlatform.slnx --filter "FullyQualifiedName~Framework."`. `Framework.ArchitectureTests` (بدون نام BC، بدون EF) باید سبز بماند.
+- [X] T022 `dotnet test SalesPlatform.slnx --filter "FullyQualifiedName~Framework."`. `Framework.ArchitectureTests` (بدون نام BC، بدون EF) باید سبز بماند.
 
-**Checkpoint گروه 2**: Build و Test سبز؛ `CompositionRootTests` Ordering بدون تغییر سبز. پیشنهاد Commit:
+**Checkpoint گروه 2**: Build و Test سبز؛ `CompositionRootTests` Ordering بدون تغییر سبز. ✅ انجام شد (2026-12-10): قرارداد‌ها (T015، T018، T019) و Stubهای رفتاری اول ساخته شدند تا تست‌ها کامپایل شوند؛ قرمز تأیید شد (28 تست). بعد از پیاده‌سازی 177/177 سبز، Build سخت‌گیرانه Framework بدون Warning. Mutation check: جابه‌جایی ترتیب دو Decorator در `CqrsModule` → 2 تست قرمز. جزئیات: `PendingIdempotencyRecord` در فایل جدا؛ تست‌های `IdempotencyContext` در `IdempotentCommandHandlerDecoratorTests.cs`؛ `Begin` پس از Replay هم رد می‌شود. پیشنهاد Commit:
 `feat(framework): idempotent command decorator, fingerprint and context`
 
 ---
