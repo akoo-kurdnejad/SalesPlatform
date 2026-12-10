@@ -85,6 +85,14 @@ namespace Ordering.Domain.Models.Orders.Entities
             if (inputList.Count == 0)
                 throw new DomainException("Order must contain at least one item.");
 
+            // Invariant: at most one line per product + variant. A repeated line in one creation request is a caller
+            // error and is rejected (FR-018); AddItem on an existing order merges instead (same invariant, different input policy).
+            var hasDuplicateLine = inputList
+                    .GroupBy(x => (x.ProductId, x.ProductVariantId))
+                    .Any(g => g.Count() > 1);
+            if (hasDuplicateLine)
+                throw new DomainException("Order cannot contain the same product variant more than once.");
+
             var orderItems = inputList
                     .Select(x => OrderItem.Create(
                         x.ProductId,

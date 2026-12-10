@@ -18,7 +18,7 @@ namespace Ordering.Domain.Models.Orders.States
                 OrderStatus.Completed => new CompletedOrderState(),
                 OrderStatus.Cancelled => new CancelledOrderState(),
                 OrderStatus.Rejected => new RejectedOrderState(),
-                _ => throw new DomainException($"Unsupported order status '{status}'.")
+                _ => throw new UnsupportedOrderStatusException(status)
             };
 
         public virtual void AddItem(Order order, OrderItemInput itemInput)

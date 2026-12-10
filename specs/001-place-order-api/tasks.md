@@ -43,7 +43,7 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 ## Phase 0: Setup
 
-- [ ] T001 Baseline را تأیید کن: Branch `feature/phase1-t3-place-order-api`، `dotnet tool restore`، و سبز بودن `dotnet build SalesPlatform.slnx` و `dotnet test SalesPlatform.slnx` با Docker، قبل از هر تغییر (ریشه ریپو)
+- [X] T001 Baseline را تأیید کن: Branch `feature/phase1-t3-place-order-api`، `dotnet tool restore`، و سبز بودن `dotnet build SalesPlatform.slnx` و `dotnet test SalesPlatform.slnx` با Docker، قبل از هر تغییر (ریشه ریپو)
 
 ---
 
@@ -61,41 +61,41 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T002 [P] در `T.Domain/Orders/OrderTests.cs`، کلاس `OrderTests`، تست اضافه کن:
+- [X] T002 [P] در `T.Domain/Orders/OrderTests.cs`، کلاس `OrderTests`، تست اضافه کن:
   - `Order.Create` با دو ورودی هم‌`ProductId` و هم‌`ProductVariantId` → `Ordering.Domain.Models.Orders.Exception.DomainException`.
   - همان محصول با دو تنوع متفاوت → دو ردیف.
   - `AddItem` روی سفارش موجود با همان محصول و تنوع همچنان **جمع** می‌زند.
   - مرجع: data-model.md §3.1.
-- [ ] T003 [P] در `T.Domain/Orders/OrderTests.cs`، کلاس `MaterializedOrderStateTests`: Theory وضعیت‌های Saga (خط حدود 243 تا 255)
+- [X] T003 [P] در `T.Domain/Orders/OrderTests.cs`، کلاس `MaterializedOrderStateTests`: Theory وضعیت‌های Saga (خط حدود 243 تا 255)
   باید `UnsupportedOrderStatusException` را انتظار داشته باشد، و صریحاً Assert کند که آن Exception از
   `Framework.Domain.Exceptions.DomainException` مشتق **نمی‌شود**.
-- [ ] T004 [P] در `T.Int/OrderConcurrencyTests.cs`، Theory با `[InlineData(OrderStatus.StockReserved, false)]` (خط حدود 172) را
+- [X] T004 [P] در `T.Int/OrderConcurrencyTests.cs`، Theory با `[InlineData(OrderStatus.StockReserved, false)]` (خط حدود 172) را
   به انتظار `UnsupportedOrderStatusException` تغییر بده.
-- [ ] T005 [P] در `T.App/PlaceOrderCommandValidatorTests.cs`، تست‌های FR-017 را اضافه کن، برای قیدهای `data-model.md`
+- [X] T005 [P] در `T.App/PlaceOrderCommandValidatorTests.cs`، تست‌های FR-017 را اضافه کن، برای قیدهای `data-model.md`
   `PlaceOrderRequest.items` و `OrderItem.quantity`:
   - 50 قلم معتبر و 51 قلم با خطا روی `Items`.
   - `Quantity` برابر 1000 معتبر؛ 0 و 1001 با خطا روی `Items[i].Quantity`.
   - پیام‌ها فارسی.
-- [ ] T006 [P] در `T.App/PlaceOrderCommandValidatorTests.cs`، تست FR-018 را اضافه کن:
+- [X] T006 [P] در `T.App/PlaceOrderCommandValidatorTests.cs`، تست FR-018 را اضافه کن:
   - دو قلم با همان `(ProductId, ProductVariantId)` → خطا روی قلم تکراری (`Items[1]`) با پیام فارسی.
   - همان محصول با تنوع متفاوت معتبر است.
   - همه خطاهای یک درخواست در **یک** نتیجه برمی‌گردند (SC-004).
 
 ### پیاده‌سازی
 
-- [ ] T007 [P] `Domain/Exception/UnsupportedOrderStatusException.cs` را بساز: `public sealed class UnsupportedOrderStatusException : System.Exception`
+- [X] T007 [P] `Domain/Exception/UnsupportedOrderStatusException.cs` را بساز: `public sealed class UnsupportedOrderStatusException : System.Exception`
   با Property `OrderStatus Status` و پیام انگلیسی `Unsupported order status '{status}'.` (data-model.md §3.2).
-- [ ] T008 در `Domain/States/OrderState.cs`، بازوی پیش‌فرض `OrderState.From` (خط 21) را به
+- [X] T008 در `Domain/States/OrderState.cs`، بازوی پیش‌فرض `OrderState.From` (خط 21) را به
   `throw new UnsupportedOrderStatusException(status)` تغییر بده. پیش‌نیاز: T007.
-- [ ] T009 در `Domain/Entities/Order.cs`، داخل `Create` و قبل از ساخت `OrderItem`ها، تکرار `(ProductId, ProductVariantId)` را رد کن
+- [X] T009 در `Domain/Entities/Order.cs`، داخل `Create` و قبل از ساخت `OrderItem`ها، تکرار `(ProductId, ProductVariantId)` را رد کن
   با `DomainException("Order cannot contain the same product variant more than once.")`. `AddItem` و `AddItemCore` دست نمی‌خورند.
-- [ ] T010 در `App/Features/Orders/Commands/PlaceOrderCommandValidator.cs`، این قواعد را اضافه کن، با پیام فارسی:
+- [X] T010 در `App/Features/Orders/Commands/PlaceOrderCommandValidator.cs`، این قواعد را اضافه کن، با پیام فارسی:
   - سقف 50 قلم روی `Items` (`data-model.md` `PlaceOrderRequest.items`).
   - `Quantity` حداکثر 1000 (`data-model.md` `OrderItem.quantity`؛ قاعده `> 0` موجود می‌ماند).
   - یکتایی `(ProductId, ProductVariantId)` با خطا روی اندیس قلم تکراری.
-- [ ] T011 بررسی کن `T.Domain/TestData/OrderMother.cs` و دیگر سازنده‌های داده تست ورودی تکراری نمی‌سازند. اگر ساختند، داده را اصلاح کن، نه Invariant را.
+- [X] T011 بررسی کن `T.Domain/TestData/OrderMother.cs` و دیگر سازنده‌های داده تست ورودی تکراری نمی‌سازند. اگر ساختند، داده را اصلاح کن، نه Invariant را.
 
-**Checkpoint گروه 1**: Build و Test سبز. پیشنهاد Commit:
+**Checkpoint گروه 1**: Build و Test سبز. ✅ انجام شد (2026-12-10): قرمز قبل از پیاده‌سازی تأیید شد (11 تست: 6 Domain، 4 Validator، 1 Integration)؛ بعد از پیاده‌سازی 148/148 سبز، بدون Warning. T011 بدون تغییر (سازنده‌های داده تست ورودی تکراری نمی‌سازند). پیشنهاد Commit:
 `feat(ordering): reject duplicate order lines, cap order size, add UnsupportedOrderStatusException`
 
 ---

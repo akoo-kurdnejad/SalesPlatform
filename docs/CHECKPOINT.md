@@ -2,7 +2,7 @@
 
 > **AI Continuation Instructions:** Read this file as the single source of truth for project vision, architectural boundaries, custom Framework contracts, completed milestones, and active implementation phase. Do not restart from scratch or re-litigate settled design choices (reasoning: [adr/](adr/README.md)). Resume directly from the active phase and next step in [ROADMAP.md](ROADMAP.md). Respond in Persian.
 
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-10
 - **Active Bounded Context:** `Ordering`
 - **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)).
   - ✅ T1 (State + Concurrency)، ✅ T2 (زیرساخت تست)، ✅ ادغام Framework در Monorepo (بخش 1 و 2، [ADR-0012](adr/0012-framework-monorepo-project-reference.md))، ✅ راه‌اندازی Spec Kit 1.4.7 و Constitution v1.0.0: همه در `master`.
@@ -10,8 +10,8 @@
     - Spec، Plan و Tasks آماده‌اند: [`specs/001-place-order-api/`](../specs/001-place-order-api/) (74 Task در شش گروه).
     - [ADR-0013](adr/0013-idempotent-commands.md) (Idempotency) و [ADR-0017](adr/0017-api-error-contract-problem-details.md) (قرارداد خطای HTTP و Minimal API): Accepted.
     - [ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 2: `UnsupportedOrderStatusException` → 500.
-    - هنوز کدی پیاده‌سازی نشده است.
-  - **قدم بعدی دقیق:** `/speckit-implement` گروه‌به‌گروه روی همین Branch، شروع از T001 و گروه 1 (Domain، قواعد ورودی و Exceptionها).
+    - **پیاده‌سازی:** ✅ T001 و گروه 1 (T002–T011: Invariant قلم تکراری در `Order.Create`، `UnsupportedOrderStatusException`، قواعد FR-017/FR-018 در Validator) روی Branch انجام شده، Build و Test کل Solution سبز (148 تست)؛ منتظر Review و Commit مالک.
+  - **قدم بعدی دقیق:** Review و Commit گروه 1؛ سپس `/speckit-implement` گروه 2 (T012–T022، Framework Idempotency) روی همین Branch.
     - بعد از هر گروه: Review و Commit جدا (Build و Test کل Solution با Docker سبز).
     - گروه‌های 2 (Framework Idempotency) و 3 (DataAccess، Migration، UnitOfWork) قبل از Commit در چت برنامه‌ریزی Review شوند.
   - Follow-up: `Framework.Autofac` (Backlog phase-1).
@@ -201,7 +201,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
 1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ✅ 0.2، Rotate پسورد Postgres (2026-12-03).
-2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 و 2) ← ✅ Spec Kit + Constitution ← **T3+T4 (Spec 001)** `POST /api/orders` + ProblemDetails + Idempotency: Spec/Plan/Tasks آماده، پیاده‌سازی گروه‌به‌گروه ([tasks](../specs/001-place-order-api/tasks.md)) ← T5 Query و Cancel/Confirm ← T6 Observability.
+2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 و 2) ← ✅ Spec Kit + Constitution ← **T3+T4 (Spec 001)** `POST /api/orders` + ProblemDetails + Idempotency: Spec/Plan/Tasks آماده، پیاده‌سازی گروه‌به‌گروه (گروه 1 ✅، گروه 2 بعدی) ([tasks](../specs/001-place-order-api/tasks.md)) ← T5 Query و Cancel/Confirm ← T6 Observability.
 
 ---
 

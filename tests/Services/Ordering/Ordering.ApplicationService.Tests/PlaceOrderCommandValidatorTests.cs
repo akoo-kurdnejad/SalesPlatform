@@ -79,4 +79,111 @@ public class PlaceOrderCommandValidatorTests
 
         Assert.False(result.IsValid);
     }
+
+    // FR-017: at most 50 lines per order.
+    [Fact]
+    public void Fifty_items_are_allowed()
+    {
+        var items = Enumerable.Range(0, 50).Select(_ => ValidItem()).ToList();
+
+        var result = _validator.Validate(ValidCommand() with { Items = items });
+
+        Assert.True(result.IsValid, string.Join(" | ", result.Errors));
+    }
+
+    [Fact]
+    public void More_than_fifty_items_fails_validation_on_items()
+    {
+        var items = Enumerable.Range(0, 51).Select(_ => ValidItem()).ToList();
+
+        var result = _validator.Validate(ValidCommand() with { Items = items });
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(nameof(PlaceOrderCommand.Items), error.PropertyName);
+        AssertPersian(error.ErrorMessage);
+        Assert.Contains("۵۰", error.ErrorMessage);
+    }
+
+    [Fact]
+    public void More_than_fifty_items_reports_only_the_size_error_even_when_lines_are_invalid_or_repeated()
+    {
+        // An oversized order is rejected as a whole: per-line and duplicate rules do not run, so the caller gets
+        // one error instead of up to 51 (and the validator does no per-line work for an unbounded list).
+        var items = Enumerable.Range(0, 51).Select(_ => ValidItem()).ToList();
+        items[0] = items[0] with { Quantity = 0 };
+        items[1] = items[1] with { Currency = "" };
+        items[3] = items[2];
+
+        var result = _validator.Validate(ValidCommand() with { Items = items });
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(nameof(PlaceOrderCommand.Items), error.PropertyName);
+    }
+
+    // FR-017: quantity 1..1000.
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(1000, true)]
+    [InlineData(0, false)]
+    [InlineData(1001, false)]
+    public void Quantity_must_be_between_1_and_1000(int quantity, bool valid)
+    {
+        var result = _validator.Validate(ValidCommand() with { Items = [ValidItem() with { Quantity = quantity }] });
+
+        Assert.Equal(valid, result.IsValid);
+        if (!valid)
+        {
+            var error = Assert.Single(result.Errors);
+            Assert.Equal("Items[0].Quantity", error.PropertyName);
+            AssertPersian(error.ErrorMessage);
+            if (quantity > 0)
+                Assert.Contains("۱۰۰۰", error.ErrorMessage);
+        }
+    }
+
+    // FR-018: the same product + variant twice in one request is invalid input (no silent merge).
+    [Fact]
+    public void Same_product_and_variant_twice_fails_validation_on_the_repeated_item()
+    {
+        var first = ValidItem();
+        var repeated = ValidItem() with { ProductId = first.ProductId, ProductVariantId = first.ProductVariantId, Quantity = 3 };
+
+        var result = _validator.Validate(ValidCommand() with { Items = [first, ValidItem(), repeated] });
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Items[2]", error.PropertyName);
+        AssertPersian(error.ErrorMessage);
+    }
+
+    [Fact]
+    public void Same_product_in_different_variants_is_allowed()
+    {
+        var first = ValidItem();
+        var otherVariant = ValidItem() with { ProductId = first.ProductId };
+
+        var result = _validator.Validate(ValidCommand() with { Items = [first, otherVariant] });
+
+        Assert.True(result.IsValid, string.Join(" | ", result.Errors));
+    }
+
+    // SC-004: one response lists every invalid field.
+    [Fact]
+    public void All_input_errors_are_reported_together()
+    {
+        var first = ValidItem();
+        var command = ValidCommand() with
+        {
+            CustomerId = Guid.Empty,
+            Items = [first with { Quantity = 1001 }, first],
+        };
+
+        var result = _validator.Validate(command);
+
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(PlaceOrderCommand.CustomerId));
+        Assert.Contains(result.Errors, e => e.PropertyName == "Items[0].Quantity");
+        Assert.Contains(result.Errors, e => e.PropertyName == "Items[1]");
+    }
+
+    private static void AssertPersian(string message) =>
+        Assert.True(message.Any(c => c is >= '؀' and <= 'ۿ'), $"Expected a Persian message: '{message}'");
 }
