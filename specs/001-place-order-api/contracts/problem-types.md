@@ -23,6 +23,7 @@
 | `urn:salesplatform:problem:validation` | 400 | ورودی نامعتبر | خطای Validator (فیلدها، کلید مفقود یا بدقالب، سقف اقلام، قلم تکراری) یا بدنه غیرقابل‌خواندن |
 | `urn:salesplatform:problem:business-rule` | 422 | نقض قاعده کسب‌وکار | `DomainException` یا `BusinessRuleValidationException` (مثلاً اقلام با ارزهای مختلف) |
 | `urn:salesplatform:problem:idempotency-key-reused` | 422 | استفاده نادرست از کلید | همان کلید و همان مشتری، با محتوای متفاوت (FR-007) |
+| `urn:salesplatform:problem:payload-too-large` | 413 | — (ADR-0017 Amendment 1) | بدنه بزرگ‌تر از 256 KB؛ بدون `detail` و `errors` |
 | `urn:salesplatform:problem:concurrency-conflict` | 409 | — (خارج از دسته‌های Spec) | `DbUpdateConcurrencyException`؛ در ثبت سفارش رخ نمی‌دهد، برای Endpointهای تغییر وضعیت (T5) |
 | `urn:salesplatform:problem:internal-error` | 500 | خطای غیرمنتظره | هر خطای دیگر، از جمله `UnsupportedOrderStatusException`؛ بدون `detail`، Stack trace یا نام کلاس و جدول |
 

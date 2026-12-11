@@ -89,3 +89,53 @@
 - [ ] حذف `AddControllers`، `MapControllers` و پوشه خالی `Controllers/`؛ `MapGroup("/api/orders")`
 - [ ] تست Integration برای هر دسته (Status، `type`، `traceId`، نبودِ جزئیات داخلی در 500)
 - [ ] به‌روزرسانی `CLAUDE.md` (Open items: نگاشت خطا و 409) پس از پیاده‌سازی
+
+## Amendment 1 (2026-12-11): سقف حجم بدنه درخواست و دسته `payload-too-large`
+
+**وضعیت:** Accepted
+**تصمیم‌گیرنده:** مالک پروژه
+**مرجع:** Review گروه 1 و درخواست گروه 4 [spec 001](../../specs/001-place-order-api/spec.md)
+**دامنه:** یک دسته خطای جدید و یک سقف روی Endpoint ثبت سفارش. Minimal API، `IExceptionHandler`، URNهای قبلی و `traceId` تغییری نمی‌کنند.
+
+### زمینه
+- Endpoint ثبت سفارش بدنه JSON را کامل می‌خواند و Bind می‌کند. FR-017 حداکثر 50 قلم را رد می‌کند، اما فقط **بعد از** خواندن و Parse کل بدنه.
+  بدنه چند مگابایتی (مثلاً یک `productName` بسیار بلند) حافظه و CPU مصرف می‌کند و تا Validator می‌رسد.
+- بزرگ‌ترین سفارش معتبر (50 قلم، همه فیلدهای متنی در سقف طول ستون) حدود 40 KB JSON است.
+- قرارداد ADR-0017 دسته‌ای برای «بدنه بیش از حد بزرگ» ندارد. Status درست HTTP برای آن 413 است و نباید با 400 اعتبارسنجی یکی شود،
+  چون فراخواننده با اصلاح یک فیلد مشخص آن را حل نمی‌کند.
+
+### تصمیم
+1. **سقف**: `POST /api/orders` بدنه‌ای بزرگ‌تر از **256 KB** (`OrdersEndpoints.MaxRequestBodyBytes`) را نمی‌پذیرد.
+   سقف روی Endpoint با `RequestSizeLimitAttribute` (`IRequestSizeLimitMetadata`) اعلام می‌شود، نه سراسری.
+2. **دسته جدید**:
+
+| Exception | Status | `type` |
+|---|---|---|
+| `BadHttpRequestException` با `StatusCode == 413` | 413 | `urn:salesplatform:problem:payload-too-large` |
+
+   - بدون `detail` و بدون `errors`؛ فقط `type`، `title`، `status` و `traceId`.
+   - `BadHttpRequestException` با Status دیگر همچنان 400 `validation` است (بند 3 تصمیم اصلی).
+3. **اجرای مستقل از سرور**: `RequestBodySizeLimitMiddleware` (بعد از Routing) سقف Metadata را خودش اجرا می‌کند:
+   - اگر `Content-Length` بیشتر از سقف باشد، همان ابتدا رد می‌شود.
+   - بدنه بدون طول (Chunked) حداکثر تا سقف به‌علاوه یک بایت خوانده می‌شود. حافظه به همان سقف محدود است.
+   - در هر دو حالت `BadHttpRequestException(413)` به زنجیره `IExceptionHandler` می‌رسد.
+   - علت: Kestrel همین سقف را اعمال می‌کند، ولی هر سروری نه (TestServer آن را نادیده می‌گیرد). خطایی هم که هنگام Bind بدنه در Minimal API رخ دهد
+     به Exception handlerها نمی‌رسد.
+
+### گزینه‌ها
+| گزینه | مزایا | معایب |
+|---|---|---|
+| **413 با URN جدید + Middleware مستقل از سرور (انتخاب‌شده)** | Status درست؛ دسته قابل تشخیص؛ رفتار در تست و تولید یکسان | یک Middleware کوچک و یک URN جدید |
+| فقط `RequestSizeLimit` و تکیه بر Kestrel | کد کمتر | در TestServer قابل اثبات نیست؛ پاسخ Kestrel، ProblemDetails این قرارداد نیست |
+| 413 با `type` اعتبارسنجی | بدون URN جدید | `type` و Status ناهمخوان؛ فراخواننده دسته را درست تشخیص نمی‌دهد |
+| سقف سراسری `MaxRequestBodySize` روی Kestrel | یک تنظیم | برای Endpointهای آینده با بدنه بزرگ‌تر مناسب نیست؛ همان مشکل تست |
+
+### پیامدها
+- **مثبت:** بدنه بزرگ قبل از Parse رد می‌شود. پاسخ همان قالب ADR-0017 را دارد و در تست Host (بدون Kestrel) قابل اثبات است.
+- **منفی:** بدنه Chunked زیر سقف یک بار در حافظه بافر می‌شود (حداکثر 256 KB).
+- **بازبینی:** Endpointهای بعدی سقف خودشان را با همین Metadata اعلام می‌کنند. اگر Gateway سقف یکسان اعمال کرد، این Middleware حذف نمی‌شود، چون دفاع در عمق است.
+
+### اعتبارسنجی
+- `ProblemDetailsMappingTests`: بدنه 300 KB با `Content-Length` و بدون آن (Chunked) → 413 با `payload-too-large`، `traceId` و بدون Dispatch.
+- بزرگ‌ترین سفارش معتبر (50 قلم با نام 200 نویسه‌ای) → 201.
+- بررسی دستی روی Kestrel (`dotnet run`): هر دو حالت 413 با همین بدنه.

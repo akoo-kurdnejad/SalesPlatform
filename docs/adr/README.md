@@ -20,7 +20,7 @@
 | [0011](0011-order-lifecycle-state-pattern.md) | مدل‌سازی چرخه عمر سفارش با State Pattern | Accepted + Amendment 1 (2026-12-03: بازسازی Lazy State) + Amendment 2 (2026-12-04: `UnsupportedOrderStatusException`) | کد |
 | [0012](0012-framework-monorepo-project-reference.md) | ادغام Framework در Monorepo با ProjectReference | Accepted (جایگزین 0005) | کد + ادغام Framework |
 | [0013](0013-idempotent-commands.md) | Idempotency برای Commandهای ایجادکننده با Decorator و سابقه در همان تراکنش | Accepted | Spec 001 + phase-1 (T4) |
-| [0017](0017-api-error-contract-problem-details.md) | قرارداد خطای HTTP با ProblemDetails و Endpointها با Minimal API | Accepted | Spec 001 + phase-1 (T3) |
+| [0017](0017-api-error-contract-problem-details.md) | قرارداد خطای HTTP با ProblemDetails و Endpointها با Minimal API | Accepted + Amendment 1 (2026-12-11: سقف بدنه و `payload-too-large`) | Spec 001 + phase-1 (T3) |
 
 ## ADRهای آینده (هنوز تصمیم‌گیری نشده)
 در Checkpoint به‌عنوان **هدف یادگیری** آمده‌اند، اما هنوز تصمیم مشخصی درباره‌شان گرفته نشده است. هر کدام هنگام شروع پیاده‌سازی یک ADR می‌گیرد.

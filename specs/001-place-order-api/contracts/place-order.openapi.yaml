@@ -55,6 +55,11 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ValidationProblem' }
+        '413':
+          description: بدنه بزرگ‌تر از 256 KB (urn:salesplatform:problem:payload-too-large؛ ADR-0017 Amendment 1)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '422':
           description: >-
             نقض قاعده کسب‌وکار (urn:salesplatform:problem:business-rule) یا

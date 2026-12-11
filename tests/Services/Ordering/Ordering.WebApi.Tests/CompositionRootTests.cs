@@ -4,12 +4,14 @@ using Framework.Application.Commands;
 using Framework.Application.Idempotency;
 using Framework.Application.Persistence;
 using Framework.Application.Validation;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Ordering.ApplicationService.DTOs.Orders;
 using Ordering.ApplicationService.Features.Orders.Commands;
 using Ordering.Domain.Models.Orders.Repository;
+using Ordering.WebApi.ErrorHandling;
 
 namespace Ordering.WebApi.Tests;
 
@@ -86,6 +88,27 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
         Assert.NotSame(
             scope.ServiceProvider.GetRequiredService<IdempotencyContext>(),
             other.ServiceProvider.GetRequiredService<IdempotencyContext>());
+    }
+
+    [Fact]
+    public void Exception_handlers_resolve_in_order_with_the_catch_all_last()
+    {
+        // ASP.NET Core asks the handlers in registration order and stops at the first that handles the exception;
+        // a catch-all anywhere but last would turn every later category into a 500 (ADR-0017).
+        using var scope = _factory.Services.CreateScope();
+
+        var handlers = scope.ServiceProvider.GetServices<IExceptionHandler>().Select(h => h.GetType()).ToList();
+
+        Assert.Equal(
+            [
+                typeof(ValidationExceptionHandler),
+                typeof(BadRequestExceptionHandler),
+                typeof(IdempotencyKeyReusedExceptionHandler),
+                typeof(DomainExceptionHandler),
+                typeof(ConcurrencyExceptionHandler),
+                typeof(UnhandledExceptionHandler)
+            ],
+            handlers);
     }
 
     /// <summary>The handler and every decorator around it, outermost first, followed through their <c>_inner</c> fields.</summary>
