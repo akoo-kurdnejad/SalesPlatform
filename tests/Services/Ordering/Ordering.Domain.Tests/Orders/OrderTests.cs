@@ -2,6 +2,7 @@ using Framework.Domain.Entities;
 using Ordering.Domain.Models.Orders.DomainEvents;
 using Ordering.Domain.Models.Orders.Entities;
 using Ordering.Domain.Models.Orders.Enums;
+using Ordering.Domain.Models.Orders.Exception;
 using Ordering.Domain.Models.Orders.ValueObjects;
 using Ordering.Domain.Tests.TestData;
 using OrderingDomainException = Ordering.Domain.Models.Orders.Exception.DomainException;
@@ -77,6 +78,33 @@ public class OrderTests
         var item = Assert.Single(order.Items);
         Assert.Equal(3, item.Quantity.Value);
         Assert.Equal(Money.Create(30m, "IRR"), order.TotalAmount);
+    }
+
+    [Fact]
+    public void Create_with_same_product_and_variant_twice_throws()
+    {
+        var productId = Guid.NewGuid();
+        var variantId = Guid.NewGuid();
+
+        // Create rejects duplicates (FR-018: a repeated line in one request is a caller error), whereas AddItem on an
+        // existing order merges. Both keep the invariant "at most one line per product + variant".
+        var ex = Assert.Throws<OrderingDomainException>(() =>
+            OrderMother.PendingOrder(
+                OrderMother.Item(quantity: 1, productId: productId, variantId: variantId),
+                OrderMother.Item(quantity: 2, productId: productId, variantId: variantId)));
+        Assert.Contains("same product variant", ex.Message);
+    }
+
+    [Fact]
+    public void Create_with_same_product_in_different_variants_creates_separate_lines()
+    {
+        var productId = Guid.NewGuid();
+
+        var order = OrderMother.PendingOrder(
+            OrderMother.Item(productId: productId, variantId: Guid.NewGuid()),
+            OrderMother.Item(productId: productId, variantId: Guid.NewGuid()));
+
+        Assert.Equal(2, order.Items.Count);
     }
 
     [Fact]
@@ -251,8 +279,12 @@ public class MaterializedOrderStateTests
         var order = OrderMother.Materialized(persisted);
         Assert.Equal(persisted, order.Status);
 
-        var ex = Assert.Throws<OrderingDomainException>(() => order.Cancel());
+        // A status without a state class is a data/programming error, not a business-rule violation: it must not be a
+        // DomainException, otherwise the API would answer 422 instead of 500 (ADR-0011 Amendment 2).
+        var ex = Assert.Throws<UnsupportedOrderStatusException>(() => order.Cancel());
+        Assert.Equal(persisted, ex.Status);
         Assert.Contains("Unsupported order status", ex.Message);
+        Assert.IsNotAssignableFrom<Framework.Domain.Exceptions.DomainException>(ex);
     }
 
     [Fact]

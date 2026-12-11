@@ -7,6 +7,7 @@ using Ordering.DataAccess;
 using Ordering.Domain.Models.Orders.Creation;
 using Ordering.Domain.Models.Orders.Entities;
 using Ordering.Domain.Models.Orders.Enums;
+using Ordering.Domain.Models.Orders.Exception;
 using Ordering.Domain.Models.Orders.Repository;
 using Ordering.Domain.Models.Orders.ValueObjects;
 using OrderingDomainException = Ordering.Domain.Models.Orders.Exception.DomainException;
@@ -27,6 +28,7 @@ public class OrderConcurrencyTests(PostgresFixture fixture) : PostgresTestBase(f
         using var scope = Factory.Services.CreateScope();
         var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>();
         var id = await handler.HandleAsync(new PlaceOrderCommand(
+            Guid.NewGuid().ToString("N"),
             Guid.NewGuid(),
             new PlaceOrderAddressDTO("Iran", null, "Tehran", "Valiasr St.", "1234567890"),
             null,
@@ -198,6 +200,11 @@ public class OrderConcurrencyTests(PostgresFixture fixture) : PostgresTestBase(f
             {
                 order.Cancel("test");
                 Assert.True(OrderStatus.Cancelled == order.Status, $"{path}: cancel allowed");
+            }
+            else if (status == OrderStatus.StockReserved)
+            {
+                // No state class: a data/programming error (HTTP 500), not a business-rule violation (ADR-0011 Amendment 2).
+                Assert.Throws<UnsupportedOrderStatusException>(() => order.Cancel("test"));
             }
             else
             {

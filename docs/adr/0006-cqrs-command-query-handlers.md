@@ -32,6 +32,6 @@ CQRS یکی از اهداف یادگیری صریح پروژه است.
 
 ## اقدامات
 - [x] `PlaceOrderCommand` + Handler + Validator + Decorator
-- [ ] ثبت `ICommandBus` (`AutofacCommandBus`) و ساخت `POST /api/orders`
-- [ ] نگاشت `ValidationException` ← 400 و `DomainException` ← 409/422 با ProblemDetails
+- [x] ثبت `ICommandBus` (`AutofacCommandBus`) و ساخت `POST /api/orders`
+- [x] نگاشت `ValidationException` ← 400 و `DomainException` ← 409/422 با ProblemDetails (طبق [ADR-0017](0017-api-error-contract-problem-details.md): Domain → 422، Concurrency → 409)
 - [ ] اولین Query (`GetOrderById`) و `IQueryBus`

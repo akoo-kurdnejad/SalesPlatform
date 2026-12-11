@@ -2,14 +2,20 @@
 
 > **AI Continuation Instructions:** Read this file as the single source of truth for project vision, architectural boundaries, custom Framework contracts, completed milestones, and active implementation phase. Do not restart from scratch or re-litigate settled design choices (reasoning: [adr/](adr/README.md)). Resume directly from the active phase and next step in [ROADMAP.md](ROADMAP.md). Respond in Persian.
 
-- **Last Updated:** 2026-12-03
+- **Last Updated:** 2026-12-11
 - **Active Bounded Context:** `Ordering`
 - **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)).
-  - ✅ T1 (State + Concurrency) در `master` است.
-  - ✅ T2 (زیرساخت تست) در `master` است.
-  - ✅ ادغام Framework در Monorepo، بخش 1 (انتقال و سیم‌کشی) در `master` است.
-  - **ادغام Framework، بخش 2** (حذف تکرار، ADR-0012، Architecture testهای Framework): پیاده‌سازی شده روی Branch `feature/phase1-framework-dedupe` و منتظر Review و Commit مالک پروژه است.
-  - بعدی: **T3** (`POST /api/orders`، با Spec Kit).
+  - ✅ T1 (State + Concurrency)، ✅ T2 (زیرساخت تست)، ✅ ادغام Framework در Monorepo (بخش 1 و 2، [ADR-0012](adr/0012-framework-monorepo-project-reference.md))، ✅ راه‌اندازی Spec Kit 1.4.7 و Constitution v1.0.0: همه در `master`.
+  - ✅ **Spec 001** (T3+T4، ثبت سفارش از HTTP با Idempotency) با Spec Kit، هر 74 Task انجام شده و در `master` Merge شده (2026-12-11).
+    - هر گروه یک Commit جدا؛ Branch بعد از Merge حذف شد.
+    - Spec، Plan و Tasks آماده‌اند: [`specs/001-place-order-api/`](../specs/001-place-order-api/) (74 Task در شش گروه).
+    - [ADR-0013](adr/0013-idempotent-commands.md) (Idempotency) و [ADR-0017](adr/0017-api-error-contract-problem-details.md) (قرارداد خطای HTTP و Minimal API): Accepted.
+    - [ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 2: `UnsupportedOrderStatusException` → 500.
+    - **پیاده‌سازی:** ✅ T001 و گروه 1 (Domain و قواعد ورودی؛ Commit `fc2698e`). ✅ گروه 2 (T012–T022، Framework Idempotency: `IIdempotentCommand`، Fingerprint، `IdempotencyContext`، `IIdempotencyStore`، Decorator و ثبت در `CqrsModule` با زنجیره Validation → Idempotency → Handler؛ Commit `08c9f52`). ✅ گروه 3 (T023–T039: `PlaceOrderCommand` Idempotent با قاعده `Idempotency-Key`، جدول `IdempotencyRecords` و Migration `AddIdempotencyRecords`، `IdempotencyStore`، `UnitOfWork` با ذخیره اتمیک سابقه و ترجمه `23505`؛ Commit `fa7569e`). ✅ گروه 4 (T040–T056: `POST /api/orders` با Minimal API، زنجیره `IExceptionHandler` و ProblemDetails با `traceId`، سقف بدنه 256 KB با 413 طبق [ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 1، `x-internal` در OpenAPI؛ `Controllers/` حذف شد؛ Commit `77bf420`). ✅ گروه 5 (T057–T068: تست‌های HTTP روی PostgreSQL برای Story 1 تا 6 و SC-001 تا SC-004؛ SC-001 با 10 درخواست هم‌زمان و مسیر Conflict قطعی؛ Commit `573ed5f`). هیچ باگ تولیدی پیدا نشد. Build و Test کل Solution با Docker سبز (261 تست). ✅ گروه 6 (مستندات، T069–T074).
+  - **قدم بعدی دقیق:**
+    1. تصمیم مالک درباره ادامه Spec Kit (یادداشت ارزیابی در [phase-1.md](plans/phase-1.md)، بخش Spec Kit).
+    2. شروع T5 (Query side و Cancel/Confirm) روی Branch جدید از `master`.
+    - رمز user-secrets با Container محلی `postgres` (5433) جور نیست (`28P01`)؛ `dotnet run` روی دیتابیس توسعه تا اصلاح آن بالا نمی‌آید.
   - Follow-up: `Framework.Autofac` (Backlog phase-1).
   - فاز 0 کامل است.
 - **CI:** سبز روی `master` ([GitHub Actions](https://github.com/akoo-kurdnejad/SalesPlatform/actions))
@@ -154,6 +160,8 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 ### Ordering — Application
 - [x] `PlaceOrderCommand` + Handler + Validator (آدرس ارسال و صورت‌حساب، طول فیلدها هم‌خوان با دیتابیس)
 - [x] Decorator اعتبارسنجی، `IUnitOfWork` و `CqrsModule` از Framework؛ `ICommandBus` از Container واقعی Resolve می‌شود (ادغام Framework، بخش 2)
+- [x] **Spec 001 / T4، Idempotency** ([ADR-0013](adr/0013-idempotent-commands.md)): `Framework.Application.Idempotency` (Fingerprint v1، Context، Store، Decorator؛ زنجیره Validation → Idempotency → Handler)، `PlaceOrderCommand : IIdempotentCommand`، سقف اقلام و تعداد و قاعده قلم تکراری در Validator و Domain.
+  جدول `IdempotencyRecords` (Migration `AddIdempotencyRecords`) در همان `SaveChanges` سفارش و Outbox؛ درخواست هم‌زمان روی کلید اصلی منتظر می‌ماند و همان نتیجه را می‌گیرد.
 
 ### Ordering — DataAccess
 - [x] `OrderingDbContext`، Configurationها، `OrderRepository`، `UnitOfWork`
@@ -164,6 +172,10 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 
 ### Ordering — WebApi / زیرساخت توسعه
 - [x] Host با Autofac، Health check PostgreSQL (`/health`)، OpenAPI، اجرای Migration در Development
+- [x] **Spec 001 / T3** ([ADR-0017](adr/0017-api-error-contract-problem-details.md)): `POST /api/orders` با Minimal API (`Controllers/` حذف شد)، زنجیره `IExceptionHandler` با URNهای ثابت و `traceId` (400، 409، 413، 422، 500)، سقف بدنه 256 KB، `x-internal` در OpenAPI.
+  `UnsupportedOrderStatusException` → 500 ([ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 2).
+- [x] تست‌ها پس از Spec 001: **261 تست**، همه سبز با Docker (Domain 60، Framework.Domain 12، Framework.Application 35، ApplicationService 29، DataAccess 9، WebApi 28، Architecture 13، Framework.Architecture 9، Integration 66).
+  Integration شامل تست‌های HTTP برای Story 1 تا 6 و SC-001 تا SC-004 است، از جمله 10 درخواست واقعاً هم‌زمان با یک کلید و مسیر Conflict قطعی.
 - [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` (فقط nuget.org؛ `nuget-local/` با ادغام Framework حذف شد)
 - [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
 - [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`b3b56b0` build، `89fddd5` fix، `ab839a9` test، `28705cb` docs). هر Commit جداگانه build و تست شده است.
@@ -180,11 +192,9 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 ---
 
 ## وضعیت فعلی و محدودیت‌های شناخته‌شده
-- **Endpoint نداریم:** `Controllers/` خالی است. `ICommandBus` ثبت شده، اما هنوز چیزی از طریق آن Dispatch نمی‌شود (فاز 1 / T3).
-- **خطا به ProblemDetails نگاشت نمی‌شود:** `ValidationException` و `DomainException` الان 500 برمی‌گردانند (فاز 1.2).
+- **سمت Query نداریم:** فقط `POST /api/orders` وجود دارد؛ `GET`، `IQueryBus` و نگاشت 404 در فاز 1 / T5.
 - **Outbox منتشر نمی‌شود:** Worker انتشار وجود ندارد و ردیف‌ها جمع می‌شوند (فاز 2.4). Inbox هنوز استفاده نمی‌شود (فاز 2.5).
 - **Stateهای Saga نداریم:** `StockReserved` / `AwaitingPayment` / `PaymentSuccess` / `PaymentFailed` / `StockFailed` کلاس State ندارند. سفارش با این وضعیت‌ها بارگذاری می‌شود، اما هر رفتاری روی آن خطا می‌دهد (فاز 4).
-- **Conflict هنوز به 409 نگاشت نمی‌شود:** `DbUpdateConcurrencyException` فعلاً 500 است (فاز 1 / T3).
 - **`SequenceNumber` (Framework):** ذخیره نمی‌شود و پس از بارگذاری از صفر شروع می‌شود. پیشنهاد: انتقال `Version` به `AggregateRoot` در Framework (حالا داخل همین ریپو) و تصمیم درباره `SequenceNumber` در همان تغییر.
 - **Framework.Application به Autofac وابسته است** (`AutofacCommandBus`، `CqrsModule`). Follow-up در ADR-0012 و Backlog: جداکردن به `Framework.Autofac`.
 - **`Ordering.DataAccess` هنوز `ProjectReference` به `Ordering.ApplicationService` دارد،** اما از وقتی `UnitOfWork` به `IUnitOfWork` فریم‌ورک تکیه دارد، هیچ نوعی از آن استفاده نمی‌کند. می‌شود در یک تغییر جدا حذفش کرد.
@@ -197,7 +207,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
 1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ✅ 0.2، Rotate پسورد Postgres (2026-12-03).
-2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 در `master`، بخش 2 در Review) ← **T3** `POST /api/orders` + ProblemDetails ← T4 Idempotency ← T5 Query و Cancel/Confirm ← T6 Observability.
+2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 و 2) ← ✅ Spec Kit + Constitution ← **✅ T3+T4 (Spec 001)** `POST /api/orders` + ProblemDetails + Idempotency (هر شش گروه ✅، Merge در `master`؛ [tasks](../specs/001-place-order-api/tasks.md)) ← **T5 Query و Cancel/Confirm (بعدی)** ← T6 Observability.
 
 ---
 

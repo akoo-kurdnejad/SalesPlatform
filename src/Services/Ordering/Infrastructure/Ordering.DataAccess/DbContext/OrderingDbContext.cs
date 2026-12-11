@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Ordering.DataAccess.Idempotency;
 using Ordering.DataAccess.Messaging;
 using Ordering.Domain.Models.Orders.Entities;
 
@@ -13,6 +14,9 @@ namespace Ordering.DataAccess
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
         public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+
+        // Internal: a persistence detail of idempotent commands, reached only through UnitOfWork and IdempotencyStore.
+        internal DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

@@ -6,8 +6,11 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
 **Talk to the user in Persian.** Code, identifiers and commit messages are English. User-facing validation messages (FluentValidation) are Persian; `DomainException` messages are English.
 
 ## Current state
-- Only the **Ordering** bounded context exists. Active phase: Application layer (`PlaceOrderCommand`) on top of Domain + EF Core persistence with Outbox/Inbox tables.
-- No HTTP endpoints yet (`Controllers/` is empty), no message broker, no query side.
+- Only the **Ordering** bounded context exists: Domain, Application (`PlaceOrderCommand`), EF Core persistence with Outbox/Inbox and idempotency tables, and one HTTP endpoint.
+- `POST /api/orders` (Minimal API, internal: price and name come from the caller) with the ProblemDetails error contract and a required `Idempotency-Key` header.
+  No message broker and no query side yet (next: phase 1 / T5).
+- **Spec 001 (`specs/001-place-order-api/`, phase 1 T3+T4) is implemented**; its design lives in ADR-0013 (idempotent commands), ADR-0017 (API error
+  contract + Minimal API, Amendment 1: 413) and ADR-0011 Amendment 2 (`UnsupportedOrderStatusException` → 500). `contracts/` is the HTTP contract.
 
 ## Layout
 ```
@@ -20,12 +23,16 @@ src/Services/Ordering/
   ApplicationCore/Ordering.Domain               Aggregates, entities, value objects, domain events, state pattern. No EF/infra refs.
   ApplicationCore/Ordering.ApplicationService   Commands/handlers/validators, DTOs, Autofac module (registers the framework's CqrsModule).
   Infrastructure/Ordering.DataAccess            EF Core DbContext, configurations, repositories, outbox interceptor, migrations.
-  EndPoints/Ordering.WebApi                     ASP.NET Core host, Autofac container, health checks, OpenAPI.
+  EndPoints/Ordering.WebApi                     ASP.NET Core host, Autofac container, health checks, OpenAPI. No Controllers:
+    Endpoints/                                  Minimal API groups (`OrdersEndpoints`), request/response DTOs.
+    ErrorHandling/                              `ProblemTypes` (URNs), one `IExceptionHandler` per error category, `AddOrderingProblemDetails()`.
+    OpenApi/                                    `[InternalEndpoint]` metadata → `x-internal` + required `Idempotency-Key` header.
+    Http/                                       `RequestBodySizeLimitMiddleware` (256 KB cap, also under TestServer).
 tests/Services/Ordering/                        xUnit:
   Ordering.Domain.Tests                         domain model, state per persisted status (no DB)
   Ordering.ApplicationService.Tests             validators (no DB)
   Ordering.DataAccess.Tests                     DI wiring, outbox interceptor, EF model rules (no DB, no InMemory)
-  Ordering.WebApi.Tests                         real host + Autofac composition root (no DB)
+  Ordering.WebApi.Tests                         real host + Autofac composition root, exception→ProblemDetails mapping, OpenAPI (no DB)
   Ordering.ArchitectureTests                    layer dependencies (ArchUnitNET) + no DTOs in Domain's public surface
   Ordering.IntegrationTests                     everything that needs PostgreSQL: one Testcontainers container (postgres:17-alpine)
                                                 per run, migrations once, Respawn reset before each test. Needs Docker.
@@ -46,7 +53,7 @@ Do not re-implement these; build on them. The framework lived in its own reposit
 - Domain events are `record`s deriving from `DomainEvent`, raised only via `AggregateRoot.RaiseDomainEvent` (stamps the per-aggregate `SequenceNumber`). Domain invariants: `BusinessRuleGuard.Check(new SomeRule(...))` → `BusinessRuleValidationException`.
 - Framework tests: one project per source project under `tests/Framework/`, named `<Project>.Tests`; test through public/protected APIs with small private test doubles.
 - **Framework.Domain** (`FrameworkDomainLibrary`): `Entity<TId>`, `AggregateRoot<TId>` (`RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `SequenceNumber` — **no `Version`**; `Order.Version` is defined in the Ordering domain), `ValueObject` (`GetEqualityComponents`), `Id<T>`, `IDomainEvent`/`DomainEvent` (`EventId`, `OccurredOnUtc`), `IBusinessRule`, `BusinessRuleGuard`, `BusinessRuleValidationException`, `DomainException`.
-- **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`, `Validation.ValidationCommandHandlerDecorator<>`/`<,>`, `Persistence.IUnitOfWork` (`CommitAsync`), `Autofac.CqrsModule` (registers `ICommandBus`, the command handlers and validators of one assembly, and wraps every command handler in the validation decorator).
+- **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`, `Validation.ValidationCommandHandlerDecorator<>`/`<,>`, `Persistence.IUnitOfWork` (`CommitAsync`), `Idempotency.*` (`IIdempotentCommand`, `IdempotencyFingerprint`, `IdempotencyContext`, `IIdempotencyStore`, `IdempotentCommandHandlerDecorator<,>`, `IdempotencyKeyReusedException`, `IdempotencyKeyConflictException`), `Autofac.CqrsModule` (registers `ICommandBus`, the command handlers and validators of one assembly, and wraps every command handler as Validation → Idempotency (only `IIdempotentCommand`) → Handler).
 - **No duplicates in services:** a service uses the framework's `IUnitOfWork`, validation decorator and `CqrsModule`. It never defines its own copy. A service's application module registers `new CqrsModule(<its assembly>)` and only its own extra registrations (Ordering: `OrderingApplicationModule`, none yet). Never register the decorator a second time; `CompositionRootTests.Validation_decorator_is_applied_exactly_once` catches it.
 - **Framework architecture tests** (`tests/Framework/Framework.ArchitectureTests`):
   - The framework depends on no service. `ServicesCoverageTests` fails until every new `src/Services/**/*.csproj` is referenced there and listed in `FrameworkArchitecture.ServiceAssemblies`.
@@ -63,6 +70,13 @@ Do not re-implement these; build on them. The framework lived in its own reposit
 - Application DTOs never enter the domain: handlers map DTO → value objects → `OrderItemInput`.
 - Handlers and validators are registered by assembly scan in the framework's `CqrsModule` (via `OrderingApplicationModule`). Validation is the framework's generic Autofac decorator (`ValidationCommandHandlerDecorator`). Handlers persist through `IUnitOfWork.CommitAsync` (framework); `Ordering.DataAccess.UnitOfWork` implements it.
 - Commands are dispatched through `ICommandBus` (`AutofacCommandBus`, resolved from the real container) so the validation decorator always runs.
+- **HTTP endpoints:** Minimal API (`MapGroup` + `TypedResults`), no Controllers ([ADR-0017](docs/adr/0017-api-error-contract-problem-details.md)). An endpoint only maps Request → Command, dispatches through `ICommandBus` and maps the result; no try/catch.
+- **Error contract (ADR-0017):** every error is `application/problem+json` with a fixed `type` URN from `ProblemTypes` (`urn:salesplatform:problem:*`) and a `traceId`.
+  Validation 400, business rule (`DomainException`/`BusinessRuleValidationException`) 422, idempotency key reused 422, concurrency 409, payload too large 413, everything else 500 without internal details.
+  A *program or data* error must **not** derive from `DomainException` (it would surface as 422); give it its own type so it maps to 500 (example: `UnsupportedOrderStatusException`).
+- **Idempotency (ADR-0013):** a command that must not run twice implements `IIdempotentCommand` (`IdempotencyScope` + `IdempotencyKey`); over HTTP the key comes from the required `Idempotency-Key` header.
+  A replay returns the stored result with `Idempotent-Replayed: true`. The fingerprint is `v1:` + SHA-256 of the command's canonical JSON with properties sorted by ordinal name:
+  **property names are part of the v1 fingerprint contract, their declaration order is not.** Renaming a command property changes fingerprints of existing keys → bump the version prefix.
 - Domain events are written to `OutboxMessages` in the same transaction by `OutboxDomainEventInterceptor` (on `SaveChanges`).
 - Time: inject `TimeProvider` (registered as `TimeProvider.System` in `Program.cs`), never `DateTime.Now/UtcNow` in domain/application code.
 - Every new handler/service must resolve from the real container: `Ordering.WebApi.Tests/CompositionRootTests` boots the host without a DB — extend it when adding handlers.
@@ -113,11 +127,15 @@ dotnet ef database update      -p src/Services/Ordering/Infrastructure/Ordering.
   - Don't add a second Postgres test project or collection: an xUnit collection fixture can't be shared across assemblies, so that would start a second container.
 - The PostgreSQL fixture fails every test in the collection with an explicit "need Docker" message when Docker is unreachable; this is intentional, never turn it into a Skip. Testcontainers tries several Docker endpoints (`DOCKER_HOST`, Docker Desktop pipe, …) and uses the first that works, so a wrong `DOCKER_HOST` alone does not reproduce "no Docker".
 - Dev, tests and `deploy/docker-compose.yml` all use `postgres:17-alpine`; keep them on the same major version.
+- **Idempotent commit:** with a pending idempotency record, `UnitOfWork.CommitAsync` requires exactly one `Added` aggregate root (an `Order`) and throws `InvalidOperationException` otherwise, saving nothing. A unique violation (23505) on `PK_IdempotencyRecords` becomes `IdempotencyKeyConflictException`; the decorator then reads the committed record through `IIdempotencyStore.FindCommittedAsync`, which opens a **fresh scope/DbContext** (the failed one is unusable).
+- `OrderState.From` throws `UnsupportedOrderStatusException` (not a `DomainException`) for a status without a state class, so it maps to 500, not 422.
+- **WebApplicationFactory + Autofac:** with minimal hosting `ConfigureTestContainer` is never applied, and `IServiceCollection` overrides lose to Autofac modules. Override `CreateHost(IHostBuilder)` and call `builder.ConfigureContainer<ContainerBuilder>(...)` there.
+- TestServer ignores `IHttpMaxRequestBodySizeFeature` (`[RequestSizeLimit]`), which is why `RequestBodySizeLimitMiddleware` enforces the cap itself.
+- In .NET 10 exceptions handled by an `IExceptionHandler` are not logged by the middleware; `UnhandledExceptionHandler` logs the 500 itself (with `traceId`).
 - Every architecture rule has a self-test that applies it where the dependency *does* exist. A rule over types that were not loaded passes vacuously; EF Core's assembly is loaded explicitly for that reason. Keep this pattern when adding rules.
 
 ## Open items
-- No HTTP endpoint yet: `Controllers/` is empty. `ICommandBus` is registered and resolves from the container, but nothing dispatches through it yet (phase 1 / T3). No exception→ProblemDetails mapping yet (`ValidationException`/`DomainException` would surface as 500).
-- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load fine, but any behaviour throws (`OrderState.From`). Add states before the saga writes these statuses.
-- `DbUpdateConcurrencyException` is not mapped to HTTP 409 yet (phase 1 / T3).
+- No query side yet: no `GET /api/orders/{id}`, no `IQueryBus` handler, no 404 mapping (phase 1 / T5).
+- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load fine, but any behaviour throws `UnsupportedOrderStatusException` (→ 500). Add states before the saga writes these statuses.
 - No outbox publisher (background worker) yet — rows accumulate in `Ordering.OutboxMessages`.
 - The old DB password is in git history — rotate it in Postgres and update user-secrets.

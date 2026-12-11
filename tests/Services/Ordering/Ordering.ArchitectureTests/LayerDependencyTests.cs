@@ -2,6 +2,7 @@ using ArchUnitNET.Domain;
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnit;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Ordering.ApplicationService.Features.Orders.Commands;
 using Ordering.DataAccess;
@@ -23,9 +24,12 @@ public class LayerDependencyTests
     private static readonly System.Reflection.Assembly DataAccessAssembly = typeof(OrderingDbContext).Assembly;
     private static readonly System.Reflection.Assembly WebApiAssembly = typeof(Program).Assembly;
 
-    // EF Core is loaded too, so "depends on Microsoft.EntityFrameworkCore" is evaluated against real types.
+    // EF Core and the ASP.NET Core HTTP assemblies are loaded too, so "depends on ..." is evaluated against real types.
+    private static readonly System.Reflection.Assembly[] AspNetCoreHttpAssemblies =
+        [typeof(HttpContext).Assembly, typeof(TypedResults).Assembly];
+
     private static readonly Architecture Architecture = new ArchLoader()
-        .LoadAssemblies(DomainAssembly, ApplicationAssembly, DataAccessAssembly, WebApiAssembly, typeof(DbContext).Assembly)
+        .LoadAssemblies([DomainAssembly, ApplicationAssembly, DataAccessAssembly, WebApiAssembly, typeof(DbContext).Assembly, .. AspNetCoreHttpAssemblies])
         .Build();
 
     private static readonly IObjectProvider<IType> DomainLayer =
@@ -42,6 +46,9 @@ public class LayerDependencyTests
 
     private static readonly IObjectProvider<IType> EntityFrameworkCore =
         Types().That().ResideInAssembly(typeof(DbContext).Assembly).As("Microsoft.EntityFrameworkCore");
+
+    private static readonly IObjectProvider<IType> AspNetCoreHttp =
+        Types().That().ResideInAssembly(AspNetCoreHttpAssemblies[0], AspNetCoreHttpAssemblies[1..]).As("Microsoft.AspNetCore.Http");
 
     private static IArchRule MustNotDependOn(IObjectProvider<IType> layer, IObjectProvider<IType> forbidden) =>
         Types().That().Are(layer).Should().NotDependOnAny(forbidden);
@@ -74,11 +81,23 @@ public class LayerDependencyTests
     public void ApplicationService_does_not_depend_on_WebApi() =>
         MustNotDependOn(ApplicationLayer, WebApiLayer).Check(Architecture);
 
+    [Fact]
+    public void ApplicationService_does_not_depend_on_EntityFrameworkCore() =>
+        MustNotDependOn(ApplicationLayer, EntityFrameworkCore).Check(Architecture);
+
+    [Fact]
+    public void ApplicationService_does_not_depend_on_AspNetCore_Http() =>
+        MustNotDependOn(ApplicationLayer, AspNetCoreHttp).Check(Architecture);
+
     // ---- Self-tests: the same rules must fire where the dependency really exists --------------------------------
 
     [Fact]
     public void Rule_detects_a_real_EntityFrameworkCore_dependency() =>
         Assert.False(MustNotDependOn(DataAccessLayer, EntityFrameworkCore).HasNoViolations(Architecture));
+
+    [Fact]
+    public void Rule_detects_a_real_AspNetCore_Http_dependency() =>
+        Assert.False(MustNotDependOn(WebApiLayer, AspNetCoreHttp).HasNoViolations(Architecture));
 
     [Fact]
     public void Rule_detects_a_real_dependency_on_an_inner_layer()

@@ -90,6 +90,11 @@ namespace Ordering.DataAccess.Interceptors
 
             foreach (var foreignKey in entry.Metadata.GetForeignKeys())
             {
+                // فقط Entityای جزء Aggregate است که والدش به آن Navigation دارد (مثل Order.Items یا Owned typeها).
+                // FK بدون Navigation از والد (مثل IdempotencyRecord → Orders) فقط ارجاع است و Version سفارش را عوض نمی‌کند.
+                if (foreignKey.PrincipalToDependent is null)
+                    continue;
+
                 var keyValues = foreignKey.Properties
                     .Select(p => useOriginal ? entry.OriginalValues[p] : entry.CurrentValues[p])
                     .ToArray();

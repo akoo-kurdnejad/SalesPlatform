@@ -1,8 +1,11 @@
 using DotNet.Testcontainers.Builders;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Ordering.DataAccess;
 using Respawn;
@@ -92,6 +95,19 @@ public sealed class OrderingApiFactory(string connectionString) : WebApplication
         builder.UseEnvironment("Testing");   // no user-secrets, no startup migrations
         builder.UseSetting("ConnectionStrings:OrderingDatabase", connectionString);
     }
+
+    /// <summary>
+    /// A host on the same container and database with test-only EF interceptors and, optionally, captured logs.
+    /// The caller disposes it. No second container: it shares the collection's database.
+    /// </summary>
+    public WebApplicationFactory<Program> WithTestHooks(ILoggerProvider? logs = null, params IInterceptor[] interceptors) =>
+        WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+                services.ConfigureDbContext<OrderingDbContext>(options => options.AddInterceptors(interceptors)));
+            if (logs is not null)
+                builder.ConfigureLogging(logging => logging.AddProvider(logs));
+        });
 }
 
 [CollectionDefinition(Name)]
