@@ -268,7 +268,7 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T040 [P] `T.Api/ProblemDetailsMappingTests.cs`:
+- [X] T040 [P] `T.Api/ProblemDetailsMappingTests.cs`:
   - Factory تستی با یک Endpoint آزمایشی (`ConfigureTestServices` یا `IStartupFilter`، فقط در تست) که Exception دلخواه پرتاب می‌کند.
   - این Exceptionها را پوشش بده:
     - `ValidationException` با دو خطا
@@ -283,37 +283,37 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
   - در 400: کلیدهای `errors` به camelCase (`items[1].quantity`) و `Idempotency-Key` بدون تغییر.
   - در 500: نبودِ `detail`، Stack trace و نام کلاس در بدنه.
   - 404 یک مسیر ناموجود هم `traceId` دارد.
-- [ ] T041 [P] `T.Api/OpenApiDocumentTests.cs`:
+- [X] T041 [P] `T.Api/OpenApiDocumentTests.cs`:
   - `GET /openapi/v1.json` شامل عمل `PlaceOrder` روی `POST /api/orders`، با `x-internal: true`.
   - پارامتر هدر `Idempotency-Key` الزامی است.
   - پاسخ‌های 201، 400، 422 و 500 وجود دارند (FR-014، contracts/place-order.openapi.yaml).
   - اگر `MapOpenApi` فقط در Development نگاشت می‌شود، Factory تست Environment را `Development` بگذارد و `DatabaseOptions:ApplyMigrationsOnStartup=false`.
-- [ ] T042 [P] در `T.Api/CompositionRootTests.cs`: همه `IExceptionHandler`ها به ترتیب ثبت و Resolve می‌شوند، و Handler عمومی 500 **آخر** است.
+- [X] T042 [P] در `T.Api/CompositionRootTests.cs`: همه `IExceptionHandler`ها به ترتیب ثبت و Resolve می‌شوند، و Handler عمومی 500 **آخر** است.
 
 ### پیاده‌سازی
 
-- [ ] T043 [P] `Api/ErrorHandling/ProblemTypes.cs`: ثابت‌های URN شامل `Validation`، `BusinessRule`، `IdempotencyKeyReused`، `ConcurrencyConflict` و `InternalError`،
+- [X] T043 [P] `Api/ErrorHandling/ProblemTypes.cs`: ثابت‌های URN شامل `Validation`، `BusinessRule`، `IdempotencyKeyReused`، `ConcurrencyConflict` و `InternalError`،
   به‌علاوه `title`های ثابت (ADR-0017، contracts/problem-types.md).
-- [ ] T044 [P] `Api/ErrorHandling/ValidationExceptionHandler.cs`:
+- [X] T044 [P] `Api/ErrorHandling/ValidationExceptionHandler.cs`:
   - `FluentValidation.ValidationException` → 400 `ValidationProblemDetails`.
   - گروه‌بندی بر اساس `PropertyName`، با تبدیل مسیر به camelCase (`Items[1].Quantity` → `items[1].quantity`). `Idempotency-Key` بدون تغییر.
-- [ ] T045 [P] `Api/ErrorHandling/BadRequestExceptionHandler.cs`: `BadHttpRequestException` (بدنه غیرقابل‌خواندن) → 400 با `type` اعتبارسنجی، بدون جزئیات Parser.
-- [ ] T046 [P] `Api/ErrorHandling/IdempotencyKeyReusedExceptionHandler.cs` → 422 `idempotency-key-reused`.
-- [ ] T047 [P] `Api/ErrorHandling/DomainExceptionHandler.cs`: `Framework.Domain.Exceptions.DomainException` (پایه) → 422 `business-rule`، با `detail` برابر پیام Exception.
-- [ ] T048 [P] `Api/ErrorHandling/ConcurrencyExceptionHandler.cs`: `DbUpdateConcurrencyException` → 409 `concurrency-conflict`.
-- [ ] T049 [P] `Api/ErrorHandling/UnhandledExceptionHandler.cs`:
+- [X] T045 [P] `Api/ErrorHandling/BadRequestExceptionHandler.cs`: `BadHttpRequestException` (بدنه غیرقابل‌خواندن) → 400 با `type` اعتبارسنجی، بدون جزئیات Parser.
+- [X] T046 [P] `Api/ErrorHandling/IdempotencyKeyReusedExceptionHandler.cs` → 422 `idempotency-key-reused`.
+- [X] T047 [P] `Api/ErrorHandling/DomainExceptionHandler.cs`: `Framework.Domain.Exceptions.DomainException` (پایه) → 422 `business-rule`، با `detail` برابر پیام Exception.
+- [X] T048 [P] `Api/ErrorHandling/ConcurrencyExceptionHandler.cs`: `DbUpdateConcurrencyException` → 409 `concurrency-conflict`.
+- [X] T049 [P] `Api/ErrorHandling/UnhandledExceptionHandler.cs`:
   - هر Exception دیگر → 500 `internal-error`، بدون `detail`.
   - `ILogger.LogError(exception, …)` با `traceId`.
-- [ ] T050 `Api/ErrorHandling/ProblemDetailsServiceCollectionExtensions.cs`:
+- [X] T050 `Api/ErrorHandling/ProblemDetailsServiceCollectionExtensions.cs`:
   - `AddOrderingProblemDetails()` شامل `AddProblemDetails` با `CustomizeProblemDetails` که `traceId` را برابر `Activity.Current?.Id ?? HttpContext.TraceIdentifier` می‌گذارد.
   - ثبت Handlerها به ترتیب T044 تا T049، با Unhandled آخر.
   - پیش‌نیاز: T043 تا T049.
-- [ ] T051 [P] `Api/Endpoints/Orders/PlaceOrderRequest.cs`:
+- [X] T051 [P] `Api/Endpoints/Orders/PlaceOrderRequest.cs`:
   - `PlaceOrderRequest` با `customerId`، `shippingAddress`، `billingAddress?` و `items`.
   - انواع آدرس و قلم، هم‌شکل `PlaceOrderAddressDTO` و `PlaceOrderItemDTO`.
   - قیدها طبق `data-model.md` `PlaceOrderRequest`، `Address` و `OrderItem`؛ اعتبارسنجی فقط در Validator، نه Attribute.
   - `PlaceOrderResponse(Guid OrderId)` در `Api/Endpoints/Orders/PlaceOrderResponse.cs`.
-- [ ] T052 `Api/Endpoints/Orders/OrdersEndpoints.cs`: `MapOrdersEndpoints(this IEndpointRouteBuilder)` با `MapGroup("/api/orders")` و `MapPost("/")`:
+- [X] T052 `Api/Endpoints/Orders/OrdersEndpoints.cs`: `MapOrdersEndpoints(this IEndpointRouteBuilder)` با `MapGroup("/api/orders")` و `MapPost("/")`:
   - ورودی: `[FromHeader(Name = "Idempotency-Key")] string? key`، بدنه، `ICommandBus`، `IdempotencyContext` و `CancellationToken`.
   - Request را به `PlaceOrderCommand` تبدیل کن. اگر کلید `null` است، رشته خالی بفرست تا Validator 400 بدهد.
   - `DispatchAsync`؛ اگر `WasReplayed`، هدر `Idempotent-Replayed: true`.
@@ -321,18 +321,30 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
   - نوع خروجی `Results<Created<PlaceOrderResponse>, ValidationProblem, ProblemHttpResult>`.
   - `WithName("PlaceOrder")`، `WithTags("Orders (internal)")`، `WithSummary` و `WithDescription` فارسی (متن contracts/place-order.openapi.yaml).
   - `ProducesProblem(400/422/500)`.
-- [ ] T053 [P] `Api/OpenApi/InternalEndpointTransformer.cs`: `IOpenApiOperationTransformer` که برای Endpointهای دارای Metadata `InternalEndpointAttribute` (یا `WithMetadata` معادل)، `x-internal: true` اضافه کند.
+- [X] T053 [P] `Api/OpenApi/InternalEndpointTransformer.cs`: `IOpenApiOperationTransformer` که برای Endpointهای دارای Metadata `InternalEndpointAttribute` (یا `WithMetadata` معادل)، `x-internal: true` اضافه کند.
   - هدر `Idempotency-Key` را با `required`، `maxLength: 64` و `pattern` مستند کند.
   - ثبت در `AddOpenApi(o => o.AddOperationTransformer<…>())`.
-- [ ] T054 در `Api/Program.cs`:
+- [X] T054 در `Api/Program.cs`:
   - `AddControllers` و `MapControllers` را حذف کن.
   - `AddOrderingProblemDetails()`، `app.UseExceptionHandler()`، `app.UseStatusCodePages()` (برای 404 و 405 با ProblemDetails)، `app.MapOrdersEndpoints()` و ثبت Transformer را اضافه کن.
   - ترتیب Middleware: ExceptionHandler اول.
-- [ ] T055 پوشه خالی `Api/Controllers/` را حذف کن. یک نمونه `POST /api/orders` با هدر `Idempotency-Key` به `Api/Ordering.WebApi.http` اضافه کن (quickstart.md §3).
-- [ ] T056 `dotnet test SalesPlatform.slnx --filter "FullyQualifiedName~Ordering.ArchitectureTests|FullyQualifiedName~Ordering.WebApi.Tests"`:
+- [X] T055 پوشه خالی `Api/Controllers/` را حذف کن. یک نمونه `POST /api/orders` با هدر `Idempotency-Key` به `Api/Ordering.WebApi.http` اضافه کن (quickstart.md §3).
+- [X] T056 `dotnet test SalesPlatform.slnx --filter "FullyQualifiedName~Ordering.ArchitectureTests|FullyQualifiedName~Ordering.WebApi.Tests"`:
   وابستگی‌های لایه سبز. Application به EF و AspNetCore وابسته نیست.
 
-**Checkpoint گروه 4**: Build و Test سبز؛ `dotnet run` و یک درخواست دستی 201 می‌دهد. پیشنهاد Commit:
+**Checkpoint گروه 4**: Build و Test سبز؛ `dotnet run` و یک درخواست دستی 201 می‌دهد. ✅ انجام شد (2026-12-11): تست‌ها اول نوشته شدند و قرمز تأیید شد (20 تست WebApi؛ Handlerها به‌صورت Stub). بعد از پیاده‌سازی کل Solution 232/232 سبز. Mutation check: Handler عمومی 500 در اول زنجیره → 9 تست قرمز. انحراف‌ها و افزوده‌ها:
+- **افزوده (درخواست مالک): سقف بدنه 256 KB** با `RequestSizeLimitAttribute` روی Endpoint و `Http/RequestBodySizeLimitMiddleware` (مستقل از سرور؛ TestServer سقف را اعمال نمی‌کند). پاسخ 413 با URN جدید `payload-too-large`: [ADR-0017 Amendment 1](../../docs/adr/0017-api-error-contract-problem-details.md)، problem-types.md و place-order.openapi.yaml به‌روز شدند. تست با `Content-Length` و Chunked، و تست «بزرگ‌ترین سفارش معتبر → 201».
+- **افزوده (Review گروه 1):** قاعده تکراری و `RuleForEach` فقط برای `Items.Count <= MaxItems`، و پیام‌های سقف از روی `MaxItems`/`MaxQuantity`؛ از گروه 1 برقرار است (تست 51 قلم → فقط یک خطا روی `Items`). تغییری لازم نبود.
+- T040: به‌جای Endpoint آزمایشی، `ICommandBus` در Factory تست (`Http/ApiTestFactory`) با یک Bus اسکریپتی جایگزین شد که بر اساس `Idempotency-Key` Exception می‌دهد. پس نگاشت از مسیر واقعی `POST /api/orders` آزموده می‌شود. همچنین تست‌های 201، `Location`، نگاشت Request → Command، هدر Replay، کلید مفقود → کلید خالی، 405، و لاگ Error با همان `traceId` در 500 اضافه شد. Decorator در `CreateHost` ثبت می‌شود، چون `ConfigureTestContainer` با Minimal hosting اجرا نمی‌شود.
+- T045: بدنه غیرقابل‌خواندن → 400 با `errors.body` (پیام فارسی، بدون جزئیات Parser). `RouteHandlerOptions.ThrowOnBadRequest = true` در همه محیط‌ها، وگرنه بیرون از Development فقط 400 خالی برمی‌گشت.
+- T046: `detail` متن ثابت است، نه پیام Exception (پیام شامل شناسه مشتری است).
+- T052: نوع خروجی `Task<Created<PlaceOrderResponse>>` است، نه `Results<Created, ValidationProblem, ProblemHttpResult>`. Endpoint هرگز آن دو را برنمی‌گرداند (خطاها Exception هستند)، و 400/413/422/500 با `ProducesValidationProblem`/`ProducesProblem` مستند شده‌اند.
+- T053: علاوه بر `x-internal`، Transformer هدر کلید را `required` با `minLength`/`maxLength`/`pattern` می‌کند. هدر در Binding اختیاری است تا کلید مفقود با بقیه خطاها از Validator بیاید.
+- T054: `UseAuthorization` هم حذف شد (احراز هویت و Authorization تا فاز 5 نیست، و `AddAuthorization` با `AddControllers` رفته بود). `UseRouting` صریح شد تا Middleware سقف بدنه Endpoint را ببیند.
+- T056: دو قاعده Architecture جدید: `ApplicationService ↛ EntityFrameworkCore` و `ApplicationService ↛ Microsoft.AspNetCore.Http`، به‌علاوه Self-test (`WebApi → AspNetCore.Http`).
+- بررسی دستی روی Kestrel با یک Postgres موقت (Container حذف شد؛ رمز user-secrets با Container محلی `postgres` روی 5433 جور نیست: `28P01`): ‏201 + `Location`، Replay با `Idempotent-Replayed: true`، ‏422 `idempotency-key-reused`، کلید مفقود → 400 زیر `Idempotency-Key`، ‏413 (با طول و Chunked)، JSON خراب → 400، ‏404 با `traceId`، `x-internal: true`.
+
+پیشنهاد Commit:
 `feat(ordering-api): POST /api/orders with minimal API, ProblemDetails error contract and internal OpenAPI`
 
 ---
@@ -345,15 +357,15 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 ### زیرساخت مشترک
 
-- [ ] T057 `T.Int/PlaceOrderApi/PlaceOrderRequests.cs`، سازنده داده:
+- [X] T057 `T.Int/PlaceOrderApi/PlaceOrderRequests.cs`، سازنده داده:
   - درخواست معتبر (1 قلم، بدون آدرس صورت‌حساب) و نسخه‌های چندقلمی.
   - کمک‌متد `PostAsync(HttpClient, key, body)`.
   - کمک‌متد شمارش `Orders`، `OutboxMessages` و `IdempotencyRecords` از یک Scope تازه.
-- [ ] T058 `T.Int/Infrastructure/FailingSaveChangesInterceptor.cs` و `T.Int/Infrastructure/BlockingCommitInterceptor.cs`:
+- [X] T058 `T.Int/Infrastructure/FailingSaveChangesInterceptor.cs` و `T.Int/Infrastructure/BlockingCommitInterceptor.cs`:
   - Failing: اولین `SavingChangesAsync` که `IdempotencyRecord` جدید دارد را با Exception شکست می‌دهد.
   - Blocking: `DbTransactionInterceptor.TransactionCommittingAsync` تا رهاشدن یک `TaskCompletionSource` صبر می‌کند و سپس Exception می‌دهد. INSERTها انجام شده‌اند و قفل ردیف نگه داشته می‌شود.
   - هر دو فقط از طریق Factory تست فعال می‌شوند.
-- [ ] T059 در `T.Int/PostgresFixture.cs`، `OrderingApiFactory` را با یک Overload یا Hook (`WithInterceptor(IInterceptor)`) گسترش بده:
+- [X] T059 در `T.Int/PostgresFixture.cs`، `OrderingApiFactory` را با یک Overload یا Hook (`WithInterceptor(IInterceptor)`) گسترش بده:
   - با `ConfigureTestServices` و `services.ConfigureDbContext<OrderingDbContext>(o => o.AddInterceptors(...))`.
   - بدون Container دوم (CLAUDE.md: یک Collection).
 
@@ -361,7 +373,7 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 **Independent Test**: یک POST معتبر → 201 و `Location`؛ در DB یک سفارش، یک Outbox و یک سابقه.
 
-- [ ] T060 [P] [US1] `T.Int/PlaceOrderApi/PlaceOrderTests.cs`:
+- [X] T060 [P] [US1] `T.Int/PlaceOrderApi/PlaceOrderTests.cs`:
   - سناریو 1: 201، هدر `Location` برابر `/api/orders/{orderId}`، بدنه `orderId` برابر ردیف DB، وضعیت Pending، آدرس صورت‌حساب کپی آدرس ارسال، و نبودِ `Idempotent-Replayed`.
   - سناریو 2: چند قلم یک ارز → مبلغ کل برابر جمع.
   - سناریو 3: دقیقاً یک Outbox `OrderPlacedDomainEvent` با `EventId` برابر `Id` (FR-003).
@@ -370,7 +382,7 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 **Independent Test**: همان POST دو بار → یک `orderId` و یک سفارش.
 
-- [ ] T061 [P] [US2] `T.Int/PlaceOrderApi/IdempotentReplayTests.cs`:
+- [X] T061 [P] [US2] `T.Int/PlaceOrderApi/IdempotentReplayTests.cs`:
   - سناریو 1: پاسخ دوم 201 با همان `Location`، همان بدنه و `Idempotent-Replayed: true`.
   - سناریو 2 و **SC-001 (پشت‌سرهم)**: 20 ارسال → همه یک `orderId`؛ DB 1، 1، 1.
   - Replay با `1.50` به‌جای `1.5` در قیمت هم Replay است (R4).
@@ -379,7 +391,7 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 **Independent Test**: POST نامعتبر → 400 `validation` با همه خطاهای فیلد؛ DB خالی.
 
-- [ ] T062 [P] [US3] `T.Int/PlaceOrderApi/InvalidInputTests.cs`:
+- [X] T062 [P] [US3] `T.Int/PlaceOrderApi/InvalidInputTests.cs`:
   - سناریو 1: بدون قلم و `customerId` خالی → هر دو خطا در **یک** پاسخ (SC-004).
   - سناریو 2: تعداد 0 و قیمت منفی → `items[0].quantity` و `items[0].unitPriceAmount`.
   - سناریو 3: صفر سفارش و صفر سابقه، و ارسال بعدی معتبر با همان کلید 201 می‌دهد (FR-009).
@@ -392,7 +404,7 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 **Independent Test**: اقلام با دو ارز → 422 `business-rule`؛ DB خالی.
 
-- [ ] T063 [P] [US4] `T.Int/PlaceOrderApi/BusinessRuleTests.cs`:
+- [X] T063 [P] [US4] `T.Int/PlaceOrderApi/BusinessRuleTests.cs`:
   - سناریو 1: دو ارز → 422 با `type` برابر `urn:salesplatform:problem:business-rule`، متمایز از 400.
   - سناریو 2: صفر سفارش و صفر سابقه؛ ارسال بعدی اصلاح‌شده با همان کلید 201 می‌دهد.
 
@@ -400,7 +412,7 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 **Independent Test**: ثبت، سپس همان کلید با `quantity` دیگر → 422 `idempotency-key-reused`.
 
-- [ ] T064 [P] [US5] `T.Int/PlaceOrderApi/KeyReuseTests.cs`:
+- [X] T064 [P] [US5] `T.Int/PlaceOrderApi/KeyReuseTests.cs`:
   - سناریو 1: 422 با `type` برابر `urn:salesplatform:problem:idempotency-key-reused`.
   - سناریو 2: اقلام، مبلغ، وضعیت و `Version` سفارش اول تغییر نکرده؛ هنوز 1 سفارش و 1 Outbox.
   - **FR-005**: دو مشتری با یک کلید → دو سفارش و دو `orderId` متفاوت.
@@ -409,35 +421,45 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 **Independent Test**: درخواست‌های هم‌زمان → دقیقاً یک سفارش، همه با یک `orderId`.
 
-- [ ] T065 [US6] `T.Int/PlaceOrderApi/ConcurrentRequestsTests.cs`:
+- [X] T065 [US6] `T.Int/PlaceOrderApi/ConcurrentRequestsTests.cs`:
   - سناریو 1 و 2: دو درخواست هم‌زمان → هر دو 201 و یک `orderId`.
   - **SC-001 (هم‌زمان)**: **10** درخواست واقعاً هم‌زمان. همه `Task`ها پشت یک Barrier یا `TaskCompletionSource` آماده و با هم رها می‌شوند. هر درخواست `HttpClient` یا Request جدا دارد.
     - انتظار: همه 201 با یک `orderId`؛ DB 1، 1، 1؛ حداقل یک پاسخ `Idempotent-Replayed`.
-- [ ] T066 [US6] در `T.Int/PlaceOrderApi/ConcurrentRequestsTests.cs`، سناریو 3 با `BlockingCommitInterceptor` (T058):
+- [X] T066 [US6] در `T.Int/PlaceOrderApi/ConcurrentRequestsTests.cs`، سناریو 3 با `BlockingCommitInterceptor` (T058):
   - درخواست اول قفل را نگه می‌دارد. درخواست دوم ارسال می‌شود و پشت قفل می‌ماند (تأیید با `pg_stat_activity` یا تأخیر کوتاه).
   - سپس اولی شکست می‌خورد (500) و دومی 201 می‌گیرد.
   - DB: 1 سفارش با `orderId` پاسخ دوم.
 
 ### معیارهای سراسری (SC-002، SC-003)
 
-- [ ] T067 [P] `T.Int/PlaceOrderApi/StorageFailureTests.cs` (**SC-002**)، با `FailingSaveChangesInterceptor`:
+- [X] T067 [P] `T.Int/PlaceOrderApi/StorageFailureTests.cs` (**SC-002**)، با `FailingSaveChangesInterceptor`:
   - پاسخ 500 با `type` برابر `internal-error`؛ DB صفر سفارش، صفر Outbox و صفر سابقه.
   - تلاش بعدی با همان کلید و بدون Interceptor → 201 (FR-009).
-- [ ] T068 [P] `T.Int/PlaceOrderApi/ErrorContractTests.cs` (**SC-003**، FR-012، FR-013)، برای هر دسته قابل‌تولید از HTTP (400، 422 کسب‌وکار، 422 کلید و 500 از طریق Interceptor):
+- [X] T068 [P] `T.Int/PlaceOrderApi/ErrorContractTests.cs` (**SC-003**، FR-012، FR-013)، برای هر دسته قابل‌تولید از HTTP (400، 422 کسب‌وکار، 422 کلید و 500 از طریق Interceptor):
   - `Content-Type` برابر `application/problem+json`.
   - `type`، `title`، `status` و `traceId` غیرخالی.
   - بدنه شامل `   at `، `Exception`، `Npgsql`، `Ordering.` و `"Orders"` **نیست**.
   - `traceId` پاسخ 500 در لاگ ثبت شده باشد (Logger provider تستی).
   - (409 و `UnsupportedOrderStatus` از HTTP قابل‌تولید نیستند؛ در T040 پوشش داده شده‌اند.)
 
-**Checkpoint گروه 5**: کل Solution سبز. پیشنهاد Commit:
+**Checkpoint گروه 5**: کل Solution سبز. ✅ انجام شد (2026-12-11): 29 تست HTTP جدید روی PostgreSQL. کل Solution 261/261 سبز. سه اجرای پشت‌سرهم تست‌های گروه هم پایدار بودند. هیچ باگی در کد تولیدی پیدا نشد؛ تنها قرمزی، خطای حساب در خود تست بود (`1250.50 × 2`) که اصلاح شد. Mutation check: حذف ترجمه `23505` → هر دو تست هم‌زمانی (2 و 10 درخواست) قرمز. جزئیات:
+- **SC-001 (هم‌زمان) قطعی است:** هر 10 درخواست (هر کدام `HttpClient` و Request جدا) پشت یک `TaskCompletionSource` آماده و با هم رها می‌شوند. اولین Commit با `BlockingCommitInterceptor` نگه داشته می‌شود تا `pg_stat_activity` دقیقاً 9 جلسه در Lock wait نشان دهد، سپس آزاد می‌شود. درخواستی که در Lock wait است از Lookup کلید رد شده و INSERT فرستاده، پس Replay هر 9 درخواست فقط از مسیر `23505` → Conflict می‌آید. Assert: همه 201 با یک `orderId`، دقیقاً 9 پاسخ `Idempotent-Replayed`، و DB 1، 1، 1. سناریوهای 1 و 2 همین تست با 2 درخواست است (`Theory`).
+- T058: `BlockingCommitInterceptor(failAfterRelease)` هر دو حالت را پوشش می‌دهد: آزادسازی و Commit (SC-001)، یا آزادسازی و شکست (T066). Exception تستی `SimulatedStorageFailureException` است. `LockWaits` و `CapturingLoggerProvider` در `T.Int/Infrastructure/` هستند.
+- T059: `OrderingApiFactory.WithTestHooks(ILoggerProvider?, params IInterceptor[])` با `WithWebHostBuilder` روی همان Container و دیتابیس.
+- T061: مقیاس قیمت (`1.50` و `1.5`) با `decimal` در JSON ساخته و قبل از ارسال روی متن خام بررسی می‌شود.
+- T062: بدنه غیر JSON؛ کلید مفقود، 65 نویسه، `a.b` و `کلید`؛ 51 قلم (فقط خطای `items`)؛ تعداد 1001؛ قلم تکراری (`items[2]`).
+- T064: «تغییر نکردن سفارش اول» با Snapshot وضعیت، `Version`، مبلغ و اقلام، قبل و بعد.
+- T068: برای 400، ‏422 کسب‌وکار، ‏422 کلید و 500 (با `FailingSaveChangesInterceptor`). `traceId` پاسخ 500 همراه با Exception تستی در لاگ Error پیدا می‌شود.
+- `IdempotencyConflictPathTests` (گروه 3) Interceptor خودش را دارد و به Infrastructure مشترک منتقل نشد.
+
+پیشنهاد Commit:
 `test(ordering-api): end-to-end tests for place order, idempotency and error contract`
 
 ---
 
 ## گروه 6: مستندات
 
-- [ ] T069 [P] `CLAUDE.md`:
+- [X] T069 [P] `CLAUDE.md`:
   - **Current state**: Endpoint `POST /api/orders` وجود دارد. Feature فعال را بسته اعلام کن.
   - **Layout**: WebApi شامل `Endpoints/`، `ErrorHandling/` و `OpenApi/`؛ Controllers حذف.
   - **Conventions**:
@@ -451,26 +473,30 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
     - `UnitOfWork` با سابقه در انتظار دقیقاً یک Aggregate جدید می‌خواهد.
     - `FindCommittedAsync` Scope تازه می‌سازد.
     - `OrderState.From` → `UnsupportedOrderStatusException`.
-- [ ] T070 [P] `docs/CHECKPOINT.md`:
+- [X] T070 [P] `docs/CHECKPOINT.md`:
   - بخش «Milestoneهای انجام‌شده» (Ordering WebApi و Application) را به‌روز کن.
   - موارد «وضعیت فعلی» را حذف یا به‌روز کن (خط حدود 183 Endpoint، خط حدود 187 Conflict 409).
   - در «فاز فعال»، T3 و T4 ✅، قدم بعدی T5.
-- [ ] T071 [P] `docs/ROADMAP.md`:
+- [X] T071 [P] `docs/ROADMAP.md`:
   - آیتم 1.1: متن `OrdersController` → Minimal API؛ ✅ Endpoint.
   - 1.2 ✅، با ارجاع به ADR-0017 (NotFound برای T5 باقی).
   - 1.3 ✅، با ارجاع به ADR-0013.
-- [ ] T072 [P] تیک اقدامات ADRها، فقط ستون وضعیت اقدام و نه محتوای تصمیم:
+- [X] T072 [P] تیک اقدامات ADRها، فقط ستون وضعیت اقدام و نه محتوای تصمیم:
   - `docs/adr/0013-idempotent-commands.md`، `docs/adr/0017-api-error-contract-problem-details.md` و Amendment 2 در `docs/adr/0011-order-lifecycle-state-pattern.md`.
   - اقدامات 2 و 3 در `docs/adr/0006-cqrs-command-query-handlers.md`.
   - `docs/plans/phase-1.md`: DoD T3 و T4 و Backlog «UnsupportedOrderStatusException» انجام‌شده.
-- [ ] T073 در `docs/plans/phase-1.md`، بخش Spec Kit، یادداشت «ارزیابی بعد از T4» را برای تصمیم مالک آماده کن: چه کمک کرد و چه تشریفات بود. تصمیم ادامه یا کنار گذاشتن با مالک است.
-- [ ] T074 اعتبارسنجی نهایی طبق `specs/001-place-order-api/quickstart.md`:
+- [X] T073 در `docs/plans/phase-1.md`، بخش Spec Kit، یادداشت «ارزیابی بعد از T4» را برای تصمیم مالک آماده کن: چه کمک کرد و چه تشریفات بود. تصمیم ادامه یا کنار گذاشتن با مالک است.
+- [X] T074 اعتبارسنجی نهایی طبق `specs/001-place-order-api/quickstart.md`:
   - `dotnet build` و `dotnet test SalesPlatform.slnx` (با Docker) سبز.
   - `has-pending-model-changes` بدون تغییر.
   - بررسی دستی §3.
   - خلاصه فایل‌های تغییرکرده و پیشنهاد پیام Commit برای مالک. بدون Commit.
 
 **Checkpoint گروه 6**: پیشنهاد Commit: `docs: place-order API and idempotency (T3, T4)`
+
+یادداشت اجرای گروه 6 (2026-12-11):
+- T069: قاعده Fingerprint در CLAUDE.md به شکل درست ثبت شد («نام Propertyها جزء قرارداد v1 است، ترتیبشان نه»)، نه متن قدیمی «ترتیب پارامترها». متن قدیمی هنوز در `data-model.md` §2، `research.md` R4، `quickstart.md` و T016/T029 مانده است.
+- T074: Build بدون Warning؛ `dotnet test` با Docker: 261 تست سبز؛ `has-pending-model-changes`: بدون تغییر. بررسی دستی §3 در گروه 4 روی Container موقت انجام شد. گروه 6 کد را تغییر نداد و تکرار نشد؛ دیتابیس توسعه به‌خاطر ناهماهنگی رمز user-secrets (`28P01`) هنوز در دسترس نیست.
 
 ---
 

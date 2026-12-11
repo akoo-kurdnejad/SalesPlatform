@@ -84,11 +84,11 @@
 
 ## اقدامات (Action Items)
 
-- [ ] `AddProblemDetails` با `CustomizeProblemDetails` (`traceId`) و زنجیره `IExceptionHandler` در Ordering.WebApi
-- [ ] ثابت‌های URN در یک کلاس (`ProblemTypes`)
-- [ ] حذف `AddControllers`، `MapControllers` و پوشه خالی `Controllers/`؛ `MapGroup("/api/orders")`
-- [ ] تست Integration برای هر دسته (Status، `type`، `traceId`، نبودِ جزئیات داخلی در 500)
-- [ ] به‌روزرسانی `CLAUDE.md` (Open items: نگاشت خطا و 409) پس از پیاده‌سازی
+- [x] `AddProblemDetails` با `CustomizeProblemDetails` (`traceId`) و زنجیره `IExceptionHandler` در Ordering.WebApi
+- [x] ثابت‌های URN در یک کلاس (`ProblemTypes`)
+- [x] حذف `AddControllers`، `MapControllers` و پوشه خالی `Controllers/`؛ `MapGroup("/api/orders")`
+- [x] تست Integration برای هر دسته (Status، `type`، `traceId`، نبودِ جزئیات داخلی در 500)
+- [x] به‌روزرسانی `CLAUDE.md` (Open items: نگاشت خطا و 409) پس از پیاده‌سازی
 
 ## Amendment 1 (2026-12-11): سقف حجم بدنه درخواست و دسته `payload-too-large`
 

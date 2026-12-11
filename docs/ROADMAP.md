@@ -29,9 +29,9 @@
 
 | # | کار | نکته طراحی |
 |---|---|---|
-| 1.1 | ثبت `ICommandBus`/`IQueryBus` در Autofac + `OrdersController` با `POST /api/orders` | Controller فقط Request → Command؛ Response = `201 Created` + Location. ✅ `ICommandBus` با `CqrsModule` فریم‌ورک ثبت شده (ادغام Framework، [ADR-0012](adr/0012-framework-monorepo-project-reference.md))؛ `IQueryBus` و Endpoint باقی است (T3، T5) |
-| 1.2 | Exception → ProblemDetails (`IExceptionHandler`): Validation → 400، Domain/BusinessRule → 422، NotFound → 404، Concurrency → 409 | الان همه 500 می‌شوند |
-| 1.3 | **Idempotency** برای PlaceOrder (هدر `Idempotency-Key` + جدول/Unique index) | Retry کلاینت یا Gateway نباید دو سفارش بسازد |
+| 1.1 | ثبت `ICommandBus`/`IQueryBus` در Autofac + Minimal API با `POST /api/orders` | Endpoint فقط Request → Command؛ Response = `201 Created` + Location. ✅ `ICommandBus` با `CqrsModule` فریم‌ورک ثبت شده (ادغام Framework، [ADR-0012](adr/0012-framework-monorepo-project-reference.md)). ✅ Endpoint با Minimal API (Spec 001، [ADR-0017](adr/0017-api-error-contract-problem-details.md)). `IQueryBus` باقی است (T5) |
+| 1.2 | Exception → ProblemDetails (`IExceptionHandler`): Validation → 400، Domain/BusinessRule → 422، NotFound → 404، Concurrency → 409 | ✅ با URNهای ثابت و `traceId` ([ADR-0017](adr/0017-api-error-contract-problem-details.md))، به‌علاوه 413 و 500 بدون جزئیات داخلی. NotFound → 404 با اولین Query در T5 |
+| 1.3 | **Idempotency** برای PlaceOrder (هدر `Idempotency-Key` + جدول/Unique index) | Retry کلاینت یا Gateway نباید دو سفارش بسازد. ✅ Decorator در Application و ذخیره اتمیک با سفارش ([ADR-0013](adr/0013-idempotent-commands.md))؛ تست 10 درخواست هم‌زمان |
 | 1.4 | Optimistic concurrency روی `Version` aggregate (بررسی Mapping فعلی) | لازم برای وقتی Saga و API هم‌زمان روی یک سفارش کار می‌کنند |
 | 1.5 | سمت Query: `GET /api/orders/{id}` و `GET /api/orders?customerId=` با Pagination | Read side با EF `AsNoTracking` + Projection مستقیم به DTO (نه Repository). Dapper/Mongo فعلاً Overengineering است |
 | 1.6 | Commandهای Cancel / Confirm (برای تست State pattern از بیرون) | |

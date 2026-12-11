@@ -26,6 +26,22 @@
   - `implement` گروه‌به‌گروه اجرا می‌شود، نه یکجا، تا Diff قابل Review بماند. Git workflow پروژه (Branch برای هر Task، بدون Commit) برقرار است.
   - نسخه Spec Kit Pin می‌شود.
 - **ارزیابی بعد از T4:** اگر کیفیت یا سرعت بهتر شد، برای فاز 3 (Catalog/Inventory) ادامه و تصمیم در یک ADR ثبت می‌شود؛ وگرنه کنار گذاشته می‌شود.
+
+### یادداشت ارزیابی بعد از T4 (2026-12-11) — برای تصمیم مالک
+
+> فقط مشاهده است؛ تصمیم ادامه یا کنار گذاشتن با مالک است و در صورت ادامه ADR می‌گیرد.
+
+- **چه کمک کرد:**
+  - `clarify` سه تصمیم رفتاری را **قبل از کد** بست: انتظار به‌جای 409 در درخواست هم‌زمان، نگهداری کلید به اندازه عمر سفارش، و قالب کلید. هیچ‌کدام بعداً عوض نشد.
+  - Spec با معیار پذیرش عددی (SC-001 تا SC-004) مستقیم به تست تبدیل شد: گروه 5 تقریباً یک‌به‌یک از Story و SC نوشته شد و هیچ باگ تولیدی پیدا نکرد.
+  - `contracts/` (OpenAPI و `problem-types.md`) مرجع ثابت تست‌های HTTP و Review بود.
+  - `implement` گروه‌به‌گروه Diff را قابل Review نگه داشت (شش گروه، هر کدام با Checkpoint و Commit جدا).
+- **چه تشریفات بود یا هزینه داشت:**
+  - حجم سند زیاد است: Spec، Plan، Research، Data model، Contracts، Quickstart و Tasks برای دو Task فاز 1. بخشی از آن تکرار ADR-0013 و ADR-0017 است.
+  - سندها از کد عقب می‌مانند: قاعده Fingerprint در گروه 2 عوض شد (مرتب‌سازی ordinal نام‌ها به‌جای ترتیب اعلام)، ولی متن قدیمی در `data-model.md` §2، `research.md` R4، `quickstart.md` و T016/T029/T069 ماند. هر تغییر طراحی باید در چند فایل اصلاح شود.
+  - کشف‌های حین پیاده‌سازی خارج از Spec ماندند و ADR جدا یا Amendment گرفتند: سقف بدنه 413 (ADR-0017 Amendment 1)، `ConfigureTestContainer` در Minimal hosting، و نادیده‌گرفتن سقف بدنه در TestServer.
+  - `checklists/requirements.md` و Constitution Check برای این ابعاد ارزش کمی اضافه کردند؛ CLAUDE.md و ADRها همان کار را می‌کردند.
+- **جمع‌بندی پیشنهادی (برای تصمیم):** برای Featureهای رفتاری با معیار پذیرش روشن (مثل Checkout در Basket یا رزرو در Inventory) Spec و `clarify` ارزش داشتند. برای بقیه سبک‌تر: Spec و Tasks، بدون Research/Data model جدا وقتی ADR هست.
 - **راه‌اندازی (بعد از Merge شدن T2):** نصب CLI، `specify init` روی ریپوی موجود طبق راهنمای «Adopting Spec Kit in an Existing Project»، سپس `constitution`.
 
 ---
@@ -83,6 +99,7 @@
 - قیمت از کلاینت: Endpoint طبق ROADMAP «داخلی» است؛ در OpenAPI توضیح داده شود.
 
 **DoD:** تست‌های Endpoint روی Testcontainers برای 201، 400، 422 و 500.
+✅ انجام شد (Spec 001، گروه 4 و 5): به‌علاوه 409، 413 و `traceId` در همه پاسخ‌ها.
 
 ---
 
@@ -100,6 +117,7 @@
 - تصمیم نهایی و گزینه‌ها: [ADR-0013](../adr/0013-idempotent-commands.md) (Accepted).
 
 **DoD:** تست ارسال تکراری، Body متفاوت، 10 درخواست واقعاً هم‌زمان، و شکست ذخیره (کلید ثبت نمی‌شود).
+✅ انجام شد (Spec 001، گروه 3 و 5)، به‌علاوه مسیر Conflict قطعی (درخواست دوم منتظر Commit اولی).
 
 ---
 
@@ -142,7 +160,7 @@
 | مقصد | مورد | چرا | منشأ |
 |---|---|---|---|
 | ✅ T2 | تست مدل EF: هر Entity type که `IAggregateRoot` است، یک Property `Version` از نوع `long` با `IsConcurrencyToken()` داشته باشد. تست با پیمایش `DbContext.Model` نوشته شود، تا Aggregate جدید هم خودکار پوشش داده شود. | `AggregateVersionInterceptor` ریشه‌ای را که این Property را ندارد **بی‌صدا نادیده می‌گیرد**. Aggregate جدید بدون `Version` هیچ محافظت هم‌زمانی ندارد و هیچ تستی شکست نمی‌خورد. | Review T1 |
-| T3 | نوع Exception جدا برای «Unsupported order status» (مثلاً `UnsupportedOrderStatusException`)، که در نگاشت ProblemDetails به **500** برسد، نه 422. | `OrderState.From` الان `DomainException` می‌دهد که در T3 به 422 نگاشت می‌شود. اما وضعیتی که کلاس State ندارد **خطای برنامه یا داده** است، نه نقض قانون کسب‌وکار توسط کلاینت؛ کلاینت با ارسال دوباره درخواست نمی‌تواند آن را حل کند. | Review T1 |
+| ✅ T3 | نوع Exception جدا برای «Unsupported order status» (مثلاً `UnsupportedOrderStatusException`)، که در نگاشت ProblemDetails به **500** برسد، نه 422. | `OrderState.From` الان `DomainException` می‌دهد که در T3 به 422 نگاشت می‌شود. اما وضعیتی که کلاس State ندارد **خطای برنامه یا داده** است، نه نقض قانون کسب‌وکار توسط کلاینت؛ کلاینت با ارسال دوباره درخواست نمی‌تواند آن را حل کند. | Review T1 |
 | فاز 3 | انتقال `AggregateVersionInterceptor` به `BuildingBlocks` یا Framework (همراه قالب مشترک سرویس‌ها). | با سرویس دوم (Catalog یا Inventory) همین منطق لازم می‌شود و نباید کپی شود. اگر `Version` به `AggregateRoot` در Framework منتقل شود (Framework 1.1.0)، Interceptor کنار آن قرار می‌گیرد. | Review T1 |
 | فاز 3 | ساخت Dictionary «(Entity type، مقدار کلید) → Entry» یک بار در هر `SaveChanges`، به‌جای جستجوی خطی در `FindTrackedPrincipal`. | الان برای هر Entry تغییرکرده کل Entryهای ردیابی‌شده پیمایش می‌شود: O(n²). برای Aggregateهای کوچک فعلی بی‌اثر است، اما در Batch یا Saga که چندین Aggregate در یک `DbContext` ردیابی می‌شوند گران می‌شود. | Review T1 |
 | فاز 1 (بعد از T3) | جداکردن `AutofacCommandBus` و `CqrsModule` به پروژه جدید **`Framework.Autofac`**. Framework.Application فقط Abstractionها (`ICommandBus`، Handlerها، Decorator، `IUnitOfWork`) را نگه دارد. | الان Framework.Application به Autofac وابسته است، پس هر مصرف‌کننده Abstractionها مجبور به Autofac است. با جداسازی، Architecture test «Framework.Application به Autofac وابسته نیست» ممکن می‌شود. Follow-up در [ADR-0012](../adr/0012-framework-monorepo-project-reference.md). | ادغام Framework، بخش 2 |

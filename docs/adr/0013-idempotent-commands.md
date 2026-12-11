@@ -103,7 +103,7 @@
 ## اقدامات (Action Items)
 
 - [x] پذیرش این ADR توسط مالک پروژه (Proposed → Accepted، 2026-12-04)
-- [ ] `Framework.Application.Idempotency`، شامل:
+- [x] `Framework.Application.Idempotency`، شامل:
   - `IIdempotentCommand`
   - `IdempotencyFingerprint`
   - `IdempotencyContext`
@@ -111,10 +111,10 @@
   - Decorator
   - دو Exception
   - ثبت Decorator در `CqrsModule`
-- [ ] `PlaceOrderCommand : IIdempotentCommand`؛ قاعده کلید در Validator
-- [ ] `IdempotencyRecord`، Configuration، Migration `AddIdempotencyRecords`؛ `UnitOfWork` و `IdempotencyStore` در Ordering.DataAccess
-- [ ] Endpoint: هدر `Idempotency-Key` → Command؛ `Idempotent-Replayed` در Replay
-- [ ] تست‌ها:
+- [x] `PlaceOrderCommand : IIdempotentCommand`؛ قاعده کلید در Validator
+- [x] `IdempotencyRecord`، Configuration، Migration `AddIdempotencyRecords`؛ `UnitOfWork` و `IdempotencyStore` در Ordering.DataAccess
+- [x] Endpoint: هدر `Idempotency-Key` → Command؛ `Idempotent-Replayed` در Replay
+- [x] تست‌ها:
   - Fingerprint (Framework)
   - زنجیره Decorator (CompositionRoot)
   - تکرار پشت‌سرهم و 10 درخواست هم‌زمان
@@ -122,5 +122,5 @@
   - شکست ذخیره (Testcontainers)
   - `UnitOfWork` با سابقه در انتظار و صفر یا دو Aggregate root `Added`: `InvalidOperationException` و هیچ ردیفی ذخیره نمی‌شود
 - [x] به‌روزرسانی `docs/plans/phase-1.md` (T4: انتظار به‌جای 409، نگهداری به اندازه عمر سفارش)
-- [ ] به‌روزرسانی `CLAUDE.md` پس از پیاده‌سازی
+- [x] به‌روزرسانی `CLAUDE.md` پس از پیاده‌سازی
 - قرارداد خطای HTTP (URNها، 422 برای استفاده نادرست از کلید) در [ADR-0017](0017-api-error-contract-problem-details.md) است.

@@ -115,5 +115,5 @@ ADR-0017 هر `DomainException` را به **422** (نقض قاعده کسب‌و
 - تست‌هایی که این حالت را بررسی می‌کنند (`MaterializedOrderStateTests`، `OrderConcurrencyTests`) نوع جدید را انتظار دارند.
 
 ### اقدامات
-- [ ] `UnsupportedOrderStatusException` و تغییر `OrderState.From`
-- [ ] به‌روزرسانی تست‌های Domain و PostgreSQL
+- [x] `UnsupportedOrderStatusException` و تغییر `OrderState.From`
+- [x] به‌روزرسانی تست‌های Domain و PostgreSQL
