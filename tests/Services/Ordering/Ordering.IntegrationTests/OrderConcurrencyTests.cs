@@ -28,6 +28,7 @@ public class OrderConcurrencyTests(PostgresFixture fixture) : PostgresTestBase(f
         using var scope = Factory.Services.CreateScope();
         var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>();
         var id = await handler.HandleAsync(new PlaceOrderCommand(
+            Guid.NewGuid().ToString("N"),
             Guid.NewGuid(),
             new PlaceOrderAddressDTO("Iran", null, "Tehran", "Valiasr St.", "1234567890"),
             null,

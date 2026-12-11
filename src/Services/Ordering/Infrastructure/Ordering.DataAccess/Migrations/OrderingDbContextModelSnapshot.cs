@@ -23,6 +23,34 @@ namespace Ordering.DataAccess.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ordering.DataAccess.Idempotency.IdempotencyRecord", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("ResultId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CustomerId", "Key")
+                        .HasName("PK_IdempotencyRecords");
+
+                    b.HasIndex("ResultId");
+
+                    b.ToTable("IdempotencyRecords", "Ordering");
+                });
+
             modelBuilder.Entity("Ordering.DataAccess.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("MessageId")
@@ -166,6 +194,15 @@ namespace Ordering.DataAccess.Migrations
                     b.HasIndex("OrderId");
 
                     b.ToTable("OrderItems", "Ordering");
+                });
+
+            modelBuilder.Entity("Ordering.DataAccess.Idempotency.IdempotencyRecord", b =>
+                {
+                    b.HasOne("Ordering.Domain.Models.Orders.Entities.Order", null)
+                        .WithMany()
+                        .HasForeignKey("ResultId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Ordering.Domain.Models.Orders.Entities.Order", b =>

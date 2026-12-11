@@ -1,6 +1,7 @@
 using FluentValidation;
 using Framework.Application.Autofac;
 using Framework.Application.Commands;
+using Framework.Application.Idempotency;
 using Framework.Application.Persistence;
 using Framework.Application.Validation;
 using Microsoft.AspNetCore.Hosting;
@@ -23,19 +24,27 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
     public CompositionRootTests(OrderingApiFactory factory) => _factory = factory;
 
     private static PlaceOrderCommand InvalidPlaceOrder() =>
-        new(Guid.Empty,
+        new("composition-root",
+            Guid.Empty,
             new PlaceOrderAddressDTO("Iran", null, "Tehran", "Valiasr St.", "1234567890"),
             null,
             []);
 
     [Fact]
-    public void PlaceOrder_handler_resolves_and_is_wrapped_by_the_framework_validation_decorator()
+    public void PlaceOrder_handler_chain_is_validation_then_idempotency_then_the_handler()
     {
+        // ADR-0013: an invalid command never reaches the key lookup, and the key is checked before the handler runs.
         using var scope = _factory.Services.CreateScope();
 
-        var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>();
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>());
 
-        Assert.IsType<ValidationCommandHandlerDecorator<PlaceOrderCommand, Guid>>(handler);
+        Assert.Equal(
+            [
+                typeof(ValidationCommandHandlerDecorator<PlaceOrderCommand, Guid>),
+                typeof(IdempotentCommandHandlerDecorator<PlaceOrderCommand, Guid>),
+                typeof(PlaceOrderCommandHandler)
+            ],
+            chain.Select(h => h.GetType()));
     }
 
     [Fact]
@@ -44,13 +53,54 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
         // Registering the CQRS plumbing twice (e.g. a service module and CqrsModule both adding the decorator)
         // would wrap the handler in two decorators and run every validator twice.
         using var scope = _factory.Services.CreateScope();
-        var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>();
 
-        var inner = typeof(ValidationCommandHandlerDecorator<PlaceOrderCommand, Guid>)
-            .GetField("_inner", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(handler);
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>());
 
-        Assert.IsType<PlaceOrderCommandHandler>(inner);
+        Assert.Single(chain, h => h is ValidationCommandHandlerDecorator<PlaceOrderCommand, Guid>);
+    }
+
+    [Fact]
+    public void Idempotency_decorator_is_applied_exactly_once()
+    {
+        // Two idempotency decorators would look the key up twice and the inner one would start a second pending
+        // record in the same scope (IdempotencyContext.Begin throws).
+        using var scope = _factory.Services.CreateScope();
+
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>());
+
+        Assert.Single(chain, h => h is IdempotentCommandHandlerDecorator<PlaceOrderCommand, Guid>);
+    }
+
+    [Fact]
+    public void Idempotency_services_resolve_from_the_real_container()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IIdempotencyStore>());
+
+        // One context per scope (request): the decorator and the unit of work must see the same instance.
+        Assert.Same(
+            scope.ServiceProvider.GetRequiredService<IdempotencyContext>(),
+            scope.ServiceProvider.GetRequiredService<IdempotencyContext>());
+        using var other = _factory.Services.CreateScope();
+        Assert.NotSame(
+            scope.ServiceProvider.GetRequiredService<IdempotencyContext>(),
+            other.ServiceProvider.GetRequiredService<IdempotencyContext>());
+    }
+
+    /// <summary>The handler and every decorator around it, outermost first, followed through their <c>_inner</c> fields.</summary>
+    private static List<object> HandlerChain(object handler)
+    {
+        var chain = new List<object>();
+        for (object? current = handler; current is not null && chain.Count < 10;)
+        {
+            chain.Add(current);
+            current = current.GetType()
+                .GetField("_inner", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.GetValue(current);
+        }
+
+        return chain;
     }
 
     [Fact]

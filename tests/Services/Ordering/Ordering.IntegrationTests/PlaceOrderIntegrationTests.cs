@@ -24,6 +24,7 @@ public class PlaceOrderIntegrationTests(PostgresFixture fixture) : PostgresTestB
         {
             var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<PlaceOrderCommand, Guid>>();
             orderId = await handler.HandleAsync(new PlaceOrderCommand(
+                Guid.NewGuid().ToString("N"),
                 Guid.NewGuid(),
                 new PlaceOrderAddressDTO("Iran", null, "Tehran", "Valiasr St.", "1234567890"),
                 null,

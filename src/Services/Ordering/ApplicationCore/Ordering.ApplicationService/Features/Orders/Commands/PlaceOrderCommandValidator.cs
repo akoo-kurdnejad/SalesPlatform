@@ -9,8 +9,20 @@ namespace Ordering.ApplicationService.Features.Orders.Commands
         public const int MaxItems = 50;
         public const int MaxQuantity = 1000;
 
+        // FR-016: errors name the HTTP header the caller sent, not the command property.
+        public const string IdempotencyKeyField = "Idempotency-Key";
+
         public PlaceOrderCommandValidator()
         {
+            // FR-004 / FR-016: 1 to 64 characters from [A-Za-z0-9_-]. \z (not $) so a trailing newline is rejected too.
+            RuleFor(x => x.IdempotencyKey)
+                .Cascade(CascadeMode.Stop)
+                .NotEmpty()
+                .WithMessage("کلید یکتای درخواست (Idempotency-Key) الزامی است.")
+                .Matches(@"^[A-Za-z0-9_-]{1,64}\z")
+                .WithMessage("کلید یکتای درخواست (Idempotency-Key) باید ۱ تا ۶۴ نویسه از حروف انگلیسی، رقم، خط تیره یا زیرخط باشد.")
+                .OverridePropertyName(IdempotencyKeyField);
+
             RuleFor(x => x.CustomerId)
                 .NotEmpty()
                 .WithMessage("شناسه مشتری الزامی است.");

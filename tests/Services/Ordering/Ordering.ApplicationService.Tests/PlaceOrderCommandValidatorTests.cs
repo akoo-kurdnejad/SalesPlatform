@@ -14,7 +14,7 @@ public class PlaceOrderCommandValidatorTests
         new(Guid.NewGuid(), Guid.NewGuid(), "Product", "SKU-1", 100m, "IRR", 1);
 
     private static PlaceOrderCommand ValidCommand() =>
-        new(Guid.NewGuid(), ValidAddress(), null, [ValidItem()]);
+        new("order-2026_12-10", Guid.NewGuid(), ValidAddress(), null, [ValidItem()]);
 
     [Fact]
     public void Valid_command_passes()
@@ -183,6 +183,57 @@ public class PlaceOrderCommandValidatorTests
         Assert.Contains(result.Errors, e => e.PropertyName == "Items[0].Quantity");
         Assert.Contains(result.Errors, e => e.PropertyName == "Items[1]");
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("a b")]
+    [InlineData("a.b")]
+    [InlineData("کلید")]
+    [InlineData("a\tb")]
+    [InlineData("key\n")]
+    public void Malformed_idempotency_key_fails_on_the_header_name(string? key)
+    {
+        var result = _validator.Validate(ValidCommand() with { IdempotencyKey = key! });
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(IdempotencyKeyField, error.PropertyName);
+        AssertPersian(error.ErrorMessage);
+    }
+
+    [Fact]
+    public void Idempotency_key_longer_than_64_characters_fails()
+    {
+        var result = _validator.Validate(ValidCommand() with { IdempotencyKey = new string('k', 65) });
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(IdempotencyKeyField, error.PropertyName);
+        AssertPersian(error.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("k")]
+    [InlineData("AZaz09_-")]
+    [InlineData("3f2b8c1e-5d4a-4b7e-9c2d-1a2b3c4d5e6f")]
+    public void Well_formed_idempotency_key_passes(string key)
+    {
+        var result = _validator.Validate(ValidCommand() with { IdempotencyKey = key });
+
+        Assert.True(result.IsValid, string.Join(" | ", result.Errors));
+    }
+
+    [Fact]
+    public void Idempotency_key_of_exactly_64_allowed_characters_passes()
+    {
+        var key = string.Concat(Enumerable.Repeat("aZ9_-", 13))[..64];
+
+        var result = _validator.Validate(ValidCommand() with { IdempotencyKey = key });
+
+        Assert.True(result.IsValid, string.Join(" | ", result.Errors));
+    }
+
+    // FR-016: the error names the HTTP header the caller sent, not the command property.
+    private const string IdempotencyKeyField = "Idempotency-Key";
 
     private static void AssertPersian(string message) =>
         Assert.True(message.Any(c => c is >= '؀' and <= 'ۿ'), $"Expected a Persian message: '{message}'");

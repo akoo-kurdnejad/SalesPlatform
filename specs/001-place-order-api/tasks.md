@@ -174,66 +174,66 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T023 [P] در `T.App/PlaceOrderCommandValidatorTests.cs`:
+- [X] T023 [P] در `T.App/PlaceOrderCommandValidatorTests.cs`:
   - `ValidCommand()` را با `IdempotencyKey` معتبر به‌روز کن.
   - تست کلید (`data-model.md` `PlaceOrderRequest.Idempotency-Key`): خالی، `null`، 65 نویسه، و نویسه غیرمجاز (`a b`، `کلید`، `a.b`) → خطا با `PropertyName == "Idempotency-Key"` و پیام فارسی.
   - 64 نویسه `[A-Za-z0-9_-]` معتبر.
-- [ ] T024 [P] `T.DA/IdempotencyRecordModelTests.cs`: روی مدل EF، بدون DB:
+- [X] T024 [P] `T.DA/IdempotencyRecordModelTests.cs`: روی مدل EF، بدون DB:
   - جدول `IdempotencyRecords` در Schema `Ordering`.
   - PK به نام `PK_IdempotencyRecords` روی `(CustomerId, Key)`.
   - `Key` از نوع `varchar(64)` و `Fingerprint` از نوع `varchar(80)`.
   - `CreatedAt` از نوع `timestamp with time zone`.
   - FK `ResultId` به `Orders.Id` با `DeleteBehavior.Cascade`.
   - مرجع: `data-model.md` `IdempotencyRecord.CustomerId|Key|Fingerprint|ResultId|CreatedAt`.
-- [ ] T025 [P] در `T.Api/CompositionRootTests.cs`:
+- [X] T025 [P] در `T.Api/CompositionRootTests.cs`:
   - تست زنجیره موجود را به `Validation → Idempotency → PlaceOrderCommandHandler` تغییر بده.
   - تست «هر Decorator دقیقاً یک بار» را برای Idempotency هم بنویس.
   - `IIdempotencyStore` و `IdempotencyContext` از Container واقعی Resolve می‌شوند.
-- [ ] T026 [P] `T.Int/Idempotency/UnitOfWorkIdempotencyTests.cs` (`PostgresTestBase`)، در یک Scope:
+- [X] T026 [P] `T.Int/Idempotency/UnitOfWorkIdempotencyTests.cs` (`PostgresTestBase`)، در یک Scope:
   - `IdempotencyContext.Begin(...)`، **بدون** Order جدید، سپس `IUnitOfWork.CommitAsync` → `InvalidOperationException`.
   - همان با **دو** Order جدید → `InvalidOperationException`.
   - در هر دو حالت در DB صفر سفارش، صفر Outbox و صفر سابقه. این تست درخواستی مالک است (ADR-0013، بند 4).
   - با یک Order جدید → یک سفارش، یک Outbox، یک سابقه با `ResultId` برابر شناسه سفارش، و `Order.Version == 1`.
-- [ ] T027 [P] `T.Int/Idempotency/IdempotentPlaceOrderBusTests.cs` (`PostgresTestBase`؛ هر Dispatch در Scope جدا از `Factory.Services`):
+- [X] T027 [P] `T.Int/Idempotency/IdempotentPlaceOrderBusTests.cs` (`PostgresTestBase`؛ هر Dispatch در Scope جدا از `Factory.Services`):
   - Dispatch دوم با همان کلید و همان Command → همان `Guid` و `WasReplayed`؛ در DB 1، 1، 1.
   - همان کلید با Command متفاوت → `IdempotencyKeyReusedException`.
   - دو مشتری با یک کلید → دو سفارش (FR-005).
   - Dispatch با Validator نامعتبر → صفر سابقه (FR-009).
-- [ ] T028 [P] `T.Int/Idempotency/IdempotencyConcurrencyTests.cs` (`PostgresTestBase`):
+- [X] T028 [P] `T.Int/Idempotency/IdempotencyConcurrencyTests.cs` (`PostgresTestBase`):
   - دو Scope هم‌زمان (`Task.WhenAll` با Barrier) با یک کلید از طریق `ICommandBus` → هر دو یک `Guid`؛ در DB 1، 1، 1.
     مسیر `23505` → `IdempotencyKeyConflictException` → `FindCommittedAsync` اجرا می‌شود (R6).
   - سابقه حذف سفارش: حذف ردیف `Orders` با SQL خام سابقه را Cascade حذف می‌کند (FR-015).
 
 ### پیاده‌سازی
 
-- [ ] T029 در `App/Features/Orders/Commands/PlaceOrderCommand.cs`:
+- [X] T029 در `App/Features/Orders/Commands/PlaceOrderCommand.cs`:
   - پارامتر اول `string IdempotencyKey` را اضافه کن.
   - `IIdempotentCommand` را پیاده کن، با `Guid IIdempotentCommand.IdempotencyScope => CustomerId` (data-model.md §2).
   - ترتیب پارامترها قرارداد Fingerprint است: یک کامنت یک‌خطی بگذار.
-- [ ] T030 در `App/Features/Orders/Commands/PlaceOrderCommandValidator.cs`، قاعده کلید را اضافه کن:
+- [X] T030 در `App/Features/Orders/Commands/PlaceOrderCommandValidator.cs`، قاعده کلید را اضافه کن:
   - `NotEmpty` و `Matches("^[A-Za-z0-9_-]{1,64}$")` با `OverridePropertyName("Idempotency-Key")`.
   - پیام فارسی (`data-model.md` `PlaceOrderRequest.Idempotency-Key`).
-- [ ] T031 سازنده جدید Command را در این تست‌ها به‌روز کن (کلید یکتا در هر Dispatch):
+- [X] T031 سازنده جدید Command را در این تست‌ها به‌روز کن (کلید یکتا در هر Dispatch):
   - `T.Int/PlaceOrderIntegrationTests.cs`
   - `T.Int/OrderConcurrencyTests.cs`
-- [ ] T032 [P] `DA/Idempotency/IdempotencyRecord.cs`، موجودیت Persistence و نه Domain، با Propertyهای `CustomerId`، `Key`، `Fingerprint`، `ResultId` و `CreatedAt`،
+- [X] T032 [P] `DA/Idempotency/IdempotencyRecord.cs`، موجودیت Persistence و نه Domain، با Propertyهای `CustomerId`، `Key`، `Fingerprint`، `ResultId` و `CreatedAt`،
   طبق `data-model.md` `IdempotencyRecord`.
-- [ ] T033 [P] `DA/Configuration/IdempotencyRecordConfiguration.cs`: پیکربندی جدول، PK، طول‌ها، نوع‌ها و FK Cascade طبق data-model.md §4.
+- [X] T033 [P] `DA/Configuration/IdempotencyRecordConfiguration.cs`: پیکربندی جدول، PK، طول‌ها، نوع‌ها و FK Cascade طبق data-model.md §4.
   نام PK ثابت در یک `const` قابل‌استفاده در `UnitOfWork`.
-- [ ] T034 در `DA/DbContext/OrderingDbContext.cs`، `DbSet<IdempotencyRecord> IdempotencyRecords` را اضافه کن (Configuration با ApplyConfigurationsFromAssembly یا ثبت صریح، مطابق الگوی موجود).
-- [ ] T035 در `DA/Interceptors/AggregateVersionInterceptor.cs`، بررسی کن `IdempotencyRecord` (که FK به `Orders` دارد) جزء Aggregate دیده **نمی‌شود** و `Version` سفارش را تغییر نمی‌دهد.
+- [X] T034 در `DA/DbContext/OrderingDbContext.cs`، `DbSet<IdempotencyRecord> IdempotencyRecords` را اضافه کن (Configuration با ApplyConfigurationsFromAssembly یا ثبت صریح، مطابق الگوی موجود).
+- [X] T035 در `DA/Interceptors/AggregateVersionInterceptor.cs`، بررسی کن `IdempotencyRecord` (که FK به `Orders` دارد) جزء Aggregate دیده **نمی‌شود** و `Version` سفارش را تغییر نمی‌دهد.
   اگر می‌دهد، آن را صریحاً مستثنا کن. تست: Assert `Version == 1` در T026.
-- [ ] T036 [P] `DA/Idempotency/IdempotencyStore.cs` که `IIdempotencyStore` را پیاده می‌کند:
+- [X] T036 [P] `DA/Idempotency/IdempotencyStore.cs` که `IIdempotencyStore` را پیاده می‌کند:
   - `FindAsync` با `AsNoTracking` در `DbContext` جاری.
   - `FindCommittedAsync` در Scope تازه با `IServiceScopeFactory` و `DbContext` جدید.
-- [ ] T037 در `DA/IoC/OrderingPersistenceModule.cs`، `IdempotencyStore` را به‌عنوان `IIdempotencyStore` و `InstancePerLifetimeScope` ثبت کن.
-- [ ] T038 در `DA/Base/UnitOfWork.cs`:
+- [X] T037 در `DA/IoC/OrderingPersistenceModule.cs`، `IdempotencyStore` را به‌عنوان `IIdempotencyStore` و `InstancePerLifetimeScope` ثبت کن.
+- [X] T038 در `DA/Base/UnitOfWork.cs`:
   - `IdempotencyContext` و `TimeProvider` را تزریق کن.
   - اگر `Pending` هست: اول `ChangeTracker.DetectChanges()`، سپس شمارش Entryهای `Added` که `IAggregateRoot` هستند.
     - اگر دقیقاً 1 **نیست**: `InvalidOperationException` با پیام صریح. هیچ `SaveChanges` اجرا نمی‌شود و انتخاب حدسی وجود ندارد.
     - وگرنه یک `IdempotencyRecord` با `ResultId` برابر `((Id<Guid>)root.Id).Value` و `CreatedAt` از `TimeProvider` اضافه کن.
   - `DbUpdateException` با `PostgresException { SqlState: "23505", ConstraintName: PK_IdempotencyRecords }` را به `IdempotencyKeyConflictException` ترجمه کن.
-- [ ] T039 Migration را بساز:
+- [X] T039 Migration را بساز:
   ```
   dotnet ef migrations add AddIdempotencyRecords -p src/Services/Ordering/Infrastructure/Ordering.DataAccess -s src/Services/Ordering/EndPoints/Ordering.WebApi -o Migrations
   ```
@@ -241,7 +241,17 @@ description: "Task list for 001-place-order-api (phase 1 T3 + T4)"
   - `has-pending-model-changes` باید «no changes» بدهد.
   - فایل خروجی: `DA/Migrations/<timestamp>_AddIdempotencyRecords.cs`.
 
-**Checkpoint گروه 3**: Build و Test سبز، با Docker. هنوز Endpoint نیست. پیشنهاد Commit:
+**Checkpoint گروه 3**: Build و Test سبز، با Docker. هنوز Endpoint نیست. ✅ انجام شد (2026-12-10): تست‌ها اول نوشته شدند و قرمز تأیید شد (42 تست، با Command جدید و Stubهای `IdempotencyRecord` و ثابت نام PK). بعد از پیاده‌سازی 207/207 سبز (35 تست PostgreSQL). Mutation check: حذف استثنای Interceptor → تست Version قرمز؛ حذف ترجمه `23505` → تست هم‌زمانی قرمز. انحراف‌ها و جزئیات:
+- T029: کامنت «ترتیب پارامترها قرارداد است» **گذاشته نشد**؛ طبق اصلاح گروه 2 (مرتب‌سازی ordinal) کامنت می‌گوید «نام Propertyها جزء اثرانگشت v1 است، ترتیبشان نه». بندهای قدیمی data-model.md §2، research.md R4، quickstart.md و T016/T069 هنوز متن قدیمی دارند.
+- T030: به‌جای `$` از `\z` استفاده شد؛ `$` در .NET قبل از `\n` پایانی هم Match می‌کند (تست `"key\n"`). نام فیلد در `PlaceOrderCommandValidator.IdempotencyKeyField`.
+- T032/T033: نوع CLR ستون `ResultId` به‌جای `Guid`، `OrderId` است (با همان Converter؛ ستون همچنان `uuid`). EF، FK از نوع `Guid` به کلید `OrderId` را نمی‌پذیرد.
+- T035: Interceptor فقط FKهایی را دنبال می‌کند که والد به فرزند Navigation دارد؛ تست جدا: افزودن سابقه برای سفارش موجود `Version` را 1 نگه می‌دارد.
+- T038: Root تازه باید `Order` باشد (وگرنه `InvalidOperationException`)؛ Commit دوم در همان Scope سابقه را دوباره اضافه نمی‌کند (تست دارد).
+- T028: مسابقه با یک `SaveChangesInterceptor` تستی (Rendezvous) روی Host جدا از `WithWebHostBuilder` قطعی شده: هر دو درخواست قبل از ذخیره از Lookup رد شده‌اند، پس Replay یکی فقط از مسیر `23505` می‌آید.
+- T028 (افزوده پس از Review، 2026-12-11): `IdempotencyConflictPathTests` مسیر را قدم‌به‌قدم قطعی می‌کند. یک `DbTransactionInterceptor` تستی درخواست اول را بعد از ارسال INSERTها و قبل از Commit نگه می‌دارد (`SaveChangesInterceptor` نقطه‌ای بین INSERT و Commit ندارد). سپس درخواست دوم تا دیده شدن Lock wait در `pg_stat_activity` روی PK منتظر می‌ماند و بعد اولی آزاد می‌شود. یک `IIdempotencyStore` تستی (Decorator) تعداد فراخوانی `FindCommittedAsync` را می‌شمارد و باید دقیقاً 1 باشد. این تست برای محتوای برابر (Replay) و محتوای متفاوت (`IdempotencyKeyReusedException`) اجرا می‌شود. Decorator در `CreateHost` ثبت می‌شود، چون `ConfigureTestContainer` با Minimal hosting اجرا نمی‌شود. Mutation: حذف ترجمه `23505` هر دو را قرمز می‌کند. کل Solution: 209/209 سبز.
+- T039: Migration `20261210171734_AddIdempotencyRecords`. SQL با `migrations script 20261203135327_AddOrderVersionConcurrencyToken AddIdempotencyRecords` بازبینی شد (Migration قبلی، نه `initial`؛ از `initial` سه Migration میانی هم در Script می‌آمد): فقط `CREATE TABLE` با PK و FK Cascade و `CREATE INDEX`. `has-pending-model-changes`: بدون تغییر.
+
+پیشنهاد Commit:
 `feat(ordering): persist idempotency records atomically with the order`
 
 ---
