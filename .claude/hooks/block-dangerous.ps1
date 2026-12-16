@@ -12,6 +12,9 @@ $ErrorActionPreference = 'Stop'
 
 # Same rule as .githooks/commit-msg - change both together.
 function Find-Attribution([string] $Text) {
+    # Everything below the scissors line (the diff of `git commit -v`) is skipped; comment lines are not, because
+    # git keeps them in the message with -m and -F.
+    $Text = $Text -replace '(?ms)^# -{8,} >8 -{8,}.*\z', ''
     foreach ($phrase in 'Co-Authored-By', 'Generated with', 'claude.ai', 'claude.com', 'Anthropic') {
         if ($Text -match [regex]::Escape($phrase)) { return $phrase }
     }
@@ -53,7 +56,8 @@ function Show-Bodies([string] $Text, $Bodies) {
     return $Text
 }
 
-# Splits a command line into simple commands, each a string[] of unquoted tokens.
+# Splits a command line into simple commands, each a string[] of unquoted tokens. Operators need no spaces around
+# them. Redirections are left out with their target, because arguments may follow them: git push --force>log origin master
 function Split-Command([string] $Text, [bool] $IsPowerShell) {
     $escape = if ($IsPowerShell) { [char]'`' } else { [char]'\' }
     $segments = New-Object System.Collections.ArrayList
@@ -61,6 +65,7 @@ function Split-Command([string] $Text, [bool] $IsPowerShell) {
     $current = New-Object System.Text.StringBuilder
     $inToken = $false
     $quote = [char]0
+    $isTarget = $false    # the next token is the target of a redirection
 
     for ($i = 0; $i -lt $Text.Length; $i++) {
         $c = $Text[$i]
@@ -84,16 +89,36 @@ function Split-Command([string] $Text, [bool] $IsPowerShell) {
         elseif ($c -eq [char]'#' -and -not $inToken) {
             while ($i + 1 -lt $Text.Length -and $Text[$i + 1] -ne [char]10) { $i++ }
         }
-        elseif (" `t`n;|&()".IndexOf($c) -ge 0) {
-            if ($inToken) { [void]$tokens.Add($current.ToString()); [void]$current.Clear(); $inToken = $false }
-            if ($c -ne [char]' ' -and $c -ne [char]9 -and $tokens.Count -gt 0) {
-                [void]$segments.Add([string[]]$tokens.ToArray())
-                $tokens.Clear()
+        elseif ($IsPowerShell -and $c -eq [char]'{' -and $i -gt 0 -and '$@'.IndexOf($Text[$i - 1]) -ge 0 -and $Text.IndexOf('}', $i) -gt 0) {
+            # ${name} and stash@{0} are part of a word, not a script block.
+            $end = $Text.IndexOf('}', $i)
+            [void]$current.Append($Text.Substring($i, $end - $i + 1))
+            $inToken = $true
+            $i = $end
+        }
+        elseif ('<>'.IndexOf($c) -ge 0 -or ($c -eq [char]'&' -and $next -eq [char]'>')) {
+            # A number (or * in PowerShell) right before the operator is the stream, not an argument.
+            if ($inToken -and -not $isTarget -and $current.ToString() -notmatch '^(\d+|\*)$') { [void]$tokens.Add($current.ToString()) }
+            [void]$current.Clear()
+            $inToken = $false
+            while ($i + 1 -lt $Text.Length -and '<>&|'.IndexOf($Text[$i + 1]) -ge 0) { $i++ }    # >> >& >| <<< <>
+            $isTarget = $true
+        }
+        elseif (" `t`n;|&()".IndexOf($c) -ge 0 -or ($IsPowerShell -and '{}'.IndexOf($c) -ge 0)) {
+            if ($inToken) {
+                if (-not $isTarget) { [void]$tokens.Add($current.ToString()) }
+                [void]$current.Clear()
+                $inToken = $false
+                $isTarget = $false
+            }
+            if ($c -ne [char]' ' -and $c -ne [char]9) {
+                $isTarget = $false
+                if ($tokens.Count -gt 0) { [void]$segments.Add([string[]]$tokens.ToArray()); $tokens.Clear() }
             }
         }
         else { [void]$current.Append($c); $inToken = $true }
     }
-    if ($inToken) { [void]$tokens.Add($current.ToString()) }
+    if ($inToken -and -not $isTarget) { [void]$tokens.Add($current.ToString()) }
     if ($tokens.Count -gt 0) { [void]$segments.Add([string[]]$tokens.ToArray()) }
     return , $segments
 }
@@ -117,6 +142,13 @@ function Get-Branch([string] $Directory) {
     $ErrorActionPreference = 'Continue'
     if (-not $Directory) { $Directory = '.' }
     return [string](& git -C $Directory symbolic-ref --short -q HEAD 2>$null)
+}
+
+function Test-Branch([string] $Directory, [string] $Name) {
+    $ErrorActionPreference = 'Continue'
+    if (-not $Directory) { $Directory = '.' }
+    & git -C $Directory show-ref --verify --quiet "refs/heads/$Name" 2>$null
+    return $LASTEXITCODE -eq 0
 }
 
 # Texts given to git commit / merge / tag with -m, -F or --trailer.
@@ -167,7 +199,7 @@ function Test-ForcePushToMaster($Arguments, [string] $Branch) {
         elseif ($argument -cmatch '^--force(-with-lease(=.*)?)?$' -or $argument -cmatch '^-[A-Za-z]*f[A-Za-z]*$') { $force = $true }
         elseif ($argument -ceq '--mirror') { $force = $true; $everything = $true }
         elseif ($argument -cin '--all', '--branches') { $everything = $true }
-        elseif ($argument -notmatch '^-|^[{}]$|^\d*>') { [void]$operands.Add($argument) }
+        elseif ($argument -notmatch '^-|^[{}]$') { [void]$operands.Add($argument) }
     }
 
     if ($everything) { return $force }
@@ -223,7 +255,10 @@ function Test-Command([string] $Command, [bool] $IsPowerShell, [string] $Directo
 
                 if ($subcommand -cin 'checkout', 'switch') {
                     $names = @($arguments | Where-Object { -not $_.StartsWith('-') })
-                    if ($names.Count -gt 0 -and $arguments -cnotcontains '--') { $switchedTo = $names[0] }
+                    # 'git checkout <file>' does not switch: without -b the only name must be a branch.
+                    if ($names.Count -gt 0 -and $arguments -cnotcontains '--' -and
+                        ($subcommand -ceq 'switch' -or $arguments -ccontains '-b' -or $arguments -ccontains '-B' -or
+                         ($names.Count -eq 1 -and ($names[0] -ceq 'master' -or (Test-Branch $gitDirectory $names[0]))))) { $switchedTo = $names[0] }
                 }
                 elseif ($subcommand -cin 'commit', 'merge', 'tag') {
                     $found = Find-Attribution (Get-Messages $subcommand $arguments $gitDirectory $bodies)
@@ -267,6 +302,14 @@ function Test-Command([string] $Command, [bool] $IsPowerShell, [string] $Directo
                 if ($line -match '(^|[\s\\/])(dotnet(\.exe)? ef|dotnet-ef(\.exe)?) (.* )?database drop( |$)') {
                     Deny ("'dotnet ef database drop' deletes the whole local database. Use 'dotnet ef database update <Migration>' to move " +
                         "the schema, or the integration tests (Testcontainers) for a clean database; ask the owner if a drop is really needed.")
+                }
+                $index = Find-Operand $tokens 1 @()
+                if ($index -lt $tokens.Count -and $tokens[$index] -eq 'user-secrets') {
+                    $action = Find-Operand $tokens ($index + 1) @('-p', '--project', '-c', '--configuration', '--id', '-f', '--file')
+                    if ($action -lt $tokens.Count -and $tokens[$action] -eq 'list') {
+                        Deny ("'dotnet user-secrets list' prints the database password into the conversation. " +
+                            "Ask the owner to run it in their own terminal.")
+                    }
                 }
             }
         }

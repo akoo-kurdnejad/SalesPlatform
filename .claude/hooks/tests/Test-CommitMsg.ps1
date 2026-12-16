@@ -38,7 +38,9 @@ $cases = @(
     , @('accept', 'path .claude/rules', "chore: path-scoped .claude/rules`n")
     , @('accept', 'branch name', "Merge branch 'chore/claude-workspace-setup'`n")
     , @('accept', 'Persian text', "feat: $persian`n")
-    , @('accept', 'attribution only in a comment line', "feat: x`n`n# Co-Authored-By: A <a@b.c>`n")
+    , @('reject', 'attribution in a comment line', "feat: x`n`n# Co-Authored-By: A <a@b.c>`n")
+    , @('reject', 'attribution in a ## heading', "feat: x`n`n## Generated with a tool`n")
+    , @('accept', '## heading without attribution', "feat: x`n`n## Details`n")
     , @('accept', 'attribution only in the diff of commit -v', "feat: x`n`n$scissors`n+Generated with Claude`n")
 )
 
@@ -50,6 +52,43 @@ $results = @(foreach ($case in $cases) {
     $actual = if ((Get-Head) -ne $before) { 'accept' } else { 'reject' }
     [pscustomobject]@{ Result = if ($actual -eq $expected) { 'Pass' } else { 'FAIL' }; Expected = $expected; Actual = $actual; Case = "commit: $name" }
 })
+
+# Plain -F: git keeps lines that start with # in the message, so the hook has to check them.
+foreach ($case in @(, @('reject', "feat: x`n`n## Generated with a tool`n") + , @('accept', "feat: x`n`n## Details`n"))) {
+    Set-Message $case[1]
+    $before = Get-Head
+    git -C $temp commit -q --allow-empty -F $messageFile 2>$null
+    $actual = if ((Get-Head) -ne $before) { 'accept' } else { 'reject' }
+    $results += [pscustomobject]@{ Result = if ($actual -eq $case[0]) { 'Pass' } else { 'FAIL' }; Expected = $case[0]; Actual = $actual; Case = "commit -F, no --cleanup: $($case[1] -replace '\n+', ' / ')" }
+}
+
+# The editor template of git names the branch and the files in comment lines; that must not be rejected.
+git -C $temp checkout -q -b chore/claude-workspace-setup 2>$null
+New-Item -ItemType Directory -Force "$temp\.claude\agents" | Out-Null
+$editorCases = @(
+    , @('accept', 'feat: x', @())
+    , @('accept', 'feat: x', @('-v'))
+    , @('reject', 'feat: by Claude', @())
+    , @('reject', 'feat: by Claude', @('-v'))
+)
+$number = 0
+foreach ($case in $editorCases) {
+    $expected, $subject, $options = $case
+    $number++
+    foreach ($file in 'CLAUDE.md', '.claude\agents\reviewer.md') { [IO.File]::WriteAllText("$temp\$file", "Generated with Claude $number`n") }
+    git -C $temp add -A 2>$null
+    # The editor keeps a copy of the template, so the test can prove that it contained the branch name.
+    $template = "$messageFile.template"
+    $env:GIT_EDITOR = "f() { cp `"`$1`" '$($template.Replace('\', '/'))'; sed -i '1s/^/$subject/' `"`$1`"; }; f"
+    $before = Get-Head
+    git -C $temp commit -q @options 2>$null
+    $actual = if ((Get-Head) -ne $before) { 'accept' } else { 'reject' }
+    $templateText = if (Test-Path -LiteralPath $template) { [IO.File]::ReadAllText($template); Remove-Item -LiteralPath $template } else { '' }
+    $ok = $actual -eq $expected -and $templateText.Contains('# On branch chore/claude-workspace-setup') -and $templateText.Contains('.claude/agents/reviewer.md')
+    $results += [pscustomobject]@{ Result = if ($ok) { 'Pass' } else { 'FAIL' }; Expected = $expected; Actual = $actual; Case = "editor, commit $($options): '$subject' above the git template" }
+}
+$env:GIT_EDITOR = $null
+git -C $temp checkout -q master 2>$null
 
 $merges = @(
     , @('reject', 'merge: by Claude')

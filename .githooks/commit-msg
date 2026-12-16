@@ -7,8 +7,9 @@
 LC_ALL=C
 export LC_ALL
 
-# Drop everything below the scissors line (the diff added by `git commit -v`), then comment lines.
-message=$(sed -e '/^# -\{8,\} >8 -\{8,\}/,$d' -e '/^#/d' "$1") || exit 0
+# Drop everything below the scissors line (the diff added by `git commit -v`). Comment lines are checked too:
+# git removes them only after an editor, with -m and -F they stay in the message.
+message=$(sed -e '/^# -\{8,\} >8 -\{8,\}/,$d' "$1") || exit 0
 
 reject() {
     {

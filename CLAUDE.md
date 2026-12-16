@@ -73,7 +73,7 @@ dotnet ef migrations has-pending-model-changes
 dotnet ef migrations add <Name> -o Migrations
 dotnet ef database update
 ```
-- Connection string password is in **user-secrets** (`dotnet user-secrets list --project src/Services/Ordering/EndPoints/Ordering.WebApi`), not in appsettings. Never commit secrets.
+- Connection string password is in **user-secrets** of the WebApi project, not in appsettings. `dotnet user-secrets list` prints it in clear text, so only the owner runs that, in their own terminal (a guard blocks it here). Never commit secrets.
 - In Development, migrations run on startup (`DatabaseOptions:ApplyMigrationsOnStartup`).
 - Always review generated migrations before applying (locks, data loss, nullability). Check the SQL with `dotnet ef migrations script <From> <To> ...`.
 - `Ordering.Domain` uses nullable *annotations*: EF Core reads them, so changing `?` on a mapped property changes column nullability → check `has-pending-model-changes`.
@@ -92,8 +92,9 @@ Automatic checks behind the rules above. They catch slips; they do not replace t
 | `.claude/hooks/block-dangerous.ps1` (PreToolUse hook for Bash and PowerShell) | tool attribution in `git commit`/`merge`/`tag` messages | the author is always the owner |
 | | force push to `master` | rewrites shared history |
 | | `docker volume rm`/`prune`, `docker compose down -v`, `dotnet ef database drop` | deletes local data for good |
+| | `dotnet user-secrets list` | prints the database password into the conversation |
 | `permissions.deny` in `.claude/settings.json` | reading any `.env` file and the user-secrets folder | secrets stay out of the conversation |
-| `.githooks/commit-msg` (any git client) | tool attribution in the final commit message | also covers editors, `-F` files and amends |
+| `.githooks/commit-msg` (any git client) | tool attribution in the final commit message, `#` lines included | also covers editors, `-F` files and amends |
 
 - When a guard blocks a command, follow its message. Do not work around it (other spelling, script file, `--no-verify`); ask the owner.
 - The attribution rule exists twice (`Find-Attribution` in the `.ps1`, and `commit-msg`): change both together and run both tests.
