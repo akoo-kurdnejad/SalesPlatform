@@ -10,12 +10,14 @@
 | T2 | 1.8، 1.10 | Testcontainers Postgres + Architecture tests | — |
 | T3 | 1.1، 1.2 | `POST /api/orders` + CommandBus + ProblemDetails | ADR-0017 |
 | T4 | 1.3 | Idempotency-Key برای ثبت سفارش | ADR-0013 |
-| T5 | 1.5، 1.6 | Query side (Get/List) + Cancel/Confirm | — |
+| T5 | 1.5، 1.6 | Query side (Get/List) + Cancel/Confirm (Spec 002، Spec Kit) | [ADR-0018](../adr/0018-spec-driven-development-with-spec-kit.md) (روال) |
 | T6 | 1.7 | Observability پایه (OpenTelemetry) | ADR-0014 |
 
 > شماره ADRها ترتیبی‌اند. ADR-0012 به ادغام Framework در Monorepo رسید؛ ADR Broker در فاز 2 شماره 0015 و Integration Event شماره 0016 را می‌گیرد (ROADMAP).
 
 ## آزمایش Spec Kit (Spec-Driven Development) — تصمیم 2026-12-03
+
+> **نتیجه (2026-12-11):** ادامه برای فیچرهای رفتاری، به‌عنوان روال دائمی: [ADR-0018](../adr/0018-spec-driven-development-with-spec-kit.md). قواعد پایین دائمی شدند؛ اصلاحات (سند سبک‌تر، اصلاح سندها هم‌زمان با تغییر طراحی) در ADR است. T5 با Spec Kit (Spec 002) انجام می‌شود؛ T6 زیرساختی است و با روش معمول.
 
 - **دامنه:** T3 و T4 (ثبت سفارش از HTTP + Idempotency) با [GitHub Spec Kit](https://github.github.com/spec-kit/) انجام می‌شوند. T1 و T2 و T5 و T6 با روش فعلی.
 - **چرا این دو:** رفتار بیزنسی و معیار پذیرش روشن دارند؛ Taskهای زیرساختی (T2، T6) برای SDD فقط تشریفات‌اند.
@@ -122,6 +124,8 @@
 ---
 
 ## T5 — Query side و Cancel/Confirm
+
+> با Spec Kit طبق [ADR-0018](../adr/0018-spec-driven-development-with-spec-kit.md): Spec 002 در `specs/002-*`، روی Branch `feature/phase1-t5-order-queries-lifecycle`. متن پایین پیشنهاد اولیه و ورودی Plan است.
 
 - Query handlerها در **DataAccess** پیاده‌سازی می‌شوند (Interface در Application)، با `AsNoTracking` و Projection مستقیم به DTO؛ از Repository عبور نمی‌کنند. این CQRS عمل‌گرایانه با یک دیتابیس است؛ Read model جدا (Mongo) فعلاً Overengineering است.
 - `GET /api/orders/{id}` و `GET /api/orders?customerId=&page=&pageSize=` با سقف `pageSize`. Offset pagination فعلاً کافی است؛ Keyset وقتی حجم واقعاً بزرگ شد.
