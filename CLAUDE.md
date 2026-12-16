@@ -99,6 +99,14 @@ Automatic checks behind the rules above. They catch slips; they do not replace t
 - The attribution rule exists twice (`Find-Attribution` in the `.ps1`, and `commit-msg`): change both together and run both tests.
 - The PreToolUse hook fails open: on invalid input or its own error it warns and lets the command through.
 
+## Project skills
+Step-by-step workflows in `.claude/skills/`. Use them instead of doing these tasks ad hoc:
+- `/add-migration <Name>`: create an EF Core migration, review its SQL against a checklist, run the integration tests; never applies it locally.
+- `/new-adr <title>` or `/new-adr amendment <number>`: write an ADR or an Amendment with the right number, template, status and index entry.
+- `/add-endpoint <METHOD> <route> <CommandOrQuery>`: add an endpoint from request to handler with tests; stops if a new error category is needed.
+
+(`speckit-*` skills come from Spec Kit; do not edit them by hand.)
+
 ## Layer rules
 Rules for each layer live in `.claude/rules/*.md` and load only while working on files under their paths.
 Before designing or creating files in a layer you have not opened yet, read its rule file first.
