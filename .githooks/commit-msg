@@ -1,0 +1,32 @@
+#!/bin/sh
+# Rejects tool attribution in the final commit message (CLAUDE.md, "Git workflow" and "Guards").
+# Works for every git client, not only Claude Code. Enable once per clone: git config core.hooksPath .githooks
+# Same rule as Find-Attribution in .claude/hooks/block-dangerous.ps1 - change both together.
+# Tests: .claude/hooks/tests/Test-CommitMsg.ps1. This file must keep LF line endings (.gitattributes).
+
+LC_ALL=C
+export LC_ALL
+
+# Drop everything below the scissors line (the diff added by `git commit -v`), then comment lines.
+message=$(sed -e '/^# -\{8,\} >8 -\{8,\}/,$d' -e '/^#/d' "$1") || exit 0
+
+reject() {
+    {
+        echo "commit-msg: commit rejected, the message contains tool attribution ($1):"
+        printf '%s\n' "$2" | sed 's/^/    /'
+        echo "Remove it and commit again. Naming the files CLAUDE.md or CLAUDE.local.md is fine."
+    } >&2
+    exit 1
+}
+
+found=$(printf '%s\n' "$message" | grep -a -i -E 'co-authored-by|generated with|claude\.ai|claude\.com|anthropic') &&
+    reject "trailer, footer, link or vendor name" "$found"
+
+# The name in any position; lower case only as a separate word, so paths (.claude/rules) and
+# branch names (chore/claude-workspace-setup) stay usable.
+found=$(printf '%s\n' "$message" |
+    sed -E 's/[Cc][Ll][Aa][Uu][Dd][Ee](\.[Ll][Oo][Cc][Aa][Ll])?\.[Mm][Dd]/FILE/g' |
+    grep -a -E '(^|[^A-Za-z0-9_])(Claude|CLAUDE)([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_./\\-])claude([^A-Za-z0-9_/\\-]|$)') &&
+    reject "the name Claude" "$found"
+
+exit 0
