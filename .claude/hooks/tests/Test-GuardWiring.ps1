@@ -1,0 +1,159 @@
+# Checks that the guards are still wired: the other tests prove that the scripts work, this one that they are called.
+# Reads files and the git index only; Claude Code is not started.
+# Run: powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-GuardWiring.ps1
+# Every rule has a self-test: a temporary copy without the guarded part must make the rule fail.
+
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path "$PSScriptRoot\..\..\..").Path
+$settingsFile = "$root\.claude\settings.json"
+$agentFile = "$root\.claude\agents\code-reviewer.md"
+$commitMsg = '.githooks/commit-msg'
+$editTools = 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'
+
+# The rules. Each returns the problem, or nothing when the guard is wired.
+
+function Test-Script([string] $Command, $Arguments, [string] $Script) {
+    if ($Command -notmatch '^powershell(\.exe)?$') { return "the command is '$Command', not powershell.exe" }
+    $file = @($Arguments)[[array]::IndexOf(@($Arguments), '-File') + 1]
+    if ($Arguments -cnotcontains '-File' -or $file -cne "`${CLAUDE_PROJECT_DIR}/.claude/hooks/$Script") { return "-File does not point to $Script" }
+    if (-not (Test-Path -LiteralPath "$root\.claude\hooks\$Script" -PathType Leaf)) { return "$Script does not exist" }
+}
+
+function Test-Settings([string] $Path) {
+    $settings = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+    if ($settings.disableAllHooks) { return 'disableAllHooks is on' }
+    foreach ($tool in 'Bash', 'PowerShell') {
+        $problems = @(foreach ($entry in $settings.hooks.PreToolUse) {
+            if ($tool -cnotmatch "^($($entry.matcher))$") { continue }
+            foreach ($hook in $entry.hooks) {
+                # An "if" filter or async would let commands through unchecked.
+                if ($hook.type -cne 'command' -or $hook.if -or $hook.async -or $hook.asyncRewake) { 'not an unconditional, blocking command hook'; continue }
+                $problem = Test-Script $hook.command $hook.args 'block-dangerous.ps1'
+                if ($problem) { $problem } else { 'ok' }
+            }
+        })
+        if ($problems -cnotcontains 'ok') { return "no PreToolUse hook for $tool runs block-dangerous.ps1 ($($problems -join '; '))" }
+    }
+}
+
+# Frontmatter lines without comments and blank lines.
+function Get-Frontmatter([string] $Path) {
+    $lines = @(Get-Content -LiteralPath $Path -Encoding UTF8)
+    if ($lines[0] -cne '---') { return }
+    foreach ($line in ($lines | Select-Object -Skip 1)) {
+        if ($line -ceq '---') { return }
+        if ($line -match '\S' -and $line -notmatch '^\s*#') { $line.TrimEnd() }
+    }
+}
+
+# Lines below "key:" (at the given indentation) that belong to it.
+function Get-Block($Lines, [string] $Key) {
+    $indent = -1
+    foreach ($line in $Lines) {
+        $depth = $line.Length - $line.TrimStart().Length
+        if ($indent -ge 0) {
+            if ($depth -le $indent) { return }
+            $line
+        }
+        elseif ($line -cmatch "^\s*$Key`:\s*$") { $indent = $depth }
+    }
+}
+
+function Test-AgentHook([string] $Path) {
+    $entries = (Get-Block (Get-Block (Get-Frontmatter $Path) 'hooks') 'PreToolUse') -join "`n"
+    if (-not $entries) { return 'no PreToolUse hook in the frontmatter' }
+    foreach ($entry in ($entries -split '(?m)^\s*- matcher:\s*' | Select-Object -Skip 1)) {
+        $matcher, $body = $entry -split "`n", 2
+        if ('Bash' -cnotmatch "^($($matcher.Trim().Trim('"', "'")))$") { continue }
+        if ($body -notmatch '(?m)^\s*- type: command$' -or $body -notmatch '(?m)^\s*command:\s*(\S+)$') { return 'the Bash hook is not a command hook' }
+        $command = $Matches[1]
+        $arguments = @([regex]::Matches($body, '(?m)^\s*- "([^"]*)"$') | ForEach-Object { $_.Groups[1].Value })
+        $problem = Test-Script $command $arguments 'allow-review-commands.ps1'
+        if ($problem) { return $problem }
+        if ($body -match '(?m)^\s*(if|async|asyncRewake):') { return 'the hook is conditional or does not block' }
+        if ($body -cnotmatch '(?m)^\s*onFailure:\s*block$') { return 'onFailure: block is missing' }
+        return
+    }
+    return 'no PreToolUse hook with a matcher for Bash'
+}
+
+function Test-AgentTools([string] $Path) {
+    $frontmatter = @(Get-Frontmatter $Path)
+    $inline = @($frontmatter -cmatch '^tools:\s*\S')
+    $tools = if ($inline) { ($inline[0] -replace '^tools:\s*', '').Trim('[', ']') -split ',' } else { @(Get-Block $frontmatter 'tools') -replace '^\s*-\s*', '' }
+    $tools = @($tools | ForEach-Object { $_.Trim().Trim('"', "'") } | Where-Object { $_ })
+    # Without a list the agent inherits every tool.
+    if ($tools.Count -eq 0) { return 'no tools list: the agent would inherit every tool' }
+    if ($tools -contains '*') { return 'the tools list allows everything' }
+    # The hook only checks Bash, so a second shell would be unguarded.
+    $forbidden = @($tools | Where-Object { ($_ -replace '\(.*$', '') -in ($editTools + 'PowerShell') })
+    if ($forbidden) { return "not allowed for a read-only agent: $($forbidden -join ', ')" }
+}
+
+function Test-CommitMsgMode([string] $IndexFile) {
+    try {
+        $env:GIT_INDEX_FILE = $IndexFile
+        $entry = [string](git -C $root ls-files --stage -- $commitMsg)
+    }
+    finally { $env:GIT_INDEX_FILE = $null }
+    if (-not $entry) { return 'not in the index' }
+    $mode = ($entry -split ' ')[0]
+    if ($mode -cne '100755') { return "mode $mode, expected 100755 (git update-index --chmod=+x $commitMsg)" }
+}
+
+$results = New-Object System.Collections.ArrayList
+function Add-Result([string] $Case, [bool] $ShouldPass, [string] $Problem) {
+    $ok = $ShouldPass -eq (-not $Problem)
+    $expected = if ($ShouldPass) { 'wired' } else { 'detected' }
+    [void]$results.Add([pscustomobject]@{ Result = if ($ok) { 'Pass' } else { 'FAIL' }; Expected = $expected; Case = $Case; Problem = $Problem })
+}
+
+$temp = Join-Path ([IO.Path]::GetTempPath()) "guard-wiring-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory $temp | Out-Null
+
+# Runs a rule on a changed copy. A change that does not match anything would make the self-test meaningless, so it throws.
+function Add-SelfTest([string] $Rule, [string] $Source, [string] $Case, [string] $Pattern, [string] $Replacement) {
+    $text = [IO.File]::ReadAllText($Source) -replace "`r`n", "`n"
+    $changed = [regex]::Replace($text, $Pattern, $Replacement)
+    if ($changed -ceq $text) { throw "Self-test '$Case' changed nothing; update its pattern." }
+    $copy = "$temp\$([IO.Path]::GetFileName($Source))"
+    [IO.File]::WriteAllText($copy, $changed)
+    Add-Result "self-test: $Case" $false (& $Rule $copy)
+}
+
+try {
+    Add-Result 'settings.json: Bash and PowerShell run block-dangerous.ps1' $true (Test-Settings $settingsFile)
+    Add-SelfTest 'Test-Settings' $settingsFile 'settings.json without PreToolUse' '"PreToolUse"' '"PostToolUse"'
+    Add-SelfTest 'Test-Settings' $settingsFile 'settings.json without PowerShell in the matcher' 'Bash\|PowerShell' 'Bash'
+    Add-SelfTest 'Test-Settings' $settingsFile 'settings.json without Bash in the matcher' 'Bash\|PowerShell' 'PowerShell'
+    Add-SelfTest 'Test-Settings' $settingsFile 'settings.json with another script' 'block-dangerous\.ps1' 'other.ps1'
+
+    Add-Result 'code-reviewer.md: Bash runs allow-review-commands.ps1, onFailure: block' $true (Test-AgentHook $agentFile)
+    Add-SelfTest 'Test-AgentHook' $agentFile 'code-reviewer.md without hooks' '(?m)^hooks:\n(?:[ ]+.*\n)+' ''
+    Add-SelfTest 'Test-AgentHook' $agentFile 'code-reviewer.md without a Bash matcher' 'matcher: "Bash"' 'matcher: "Read"'
+    Add-SelfTest 'Test-AgentHook' $agentFile 'code-reviewer.md with another script' '/allow-review-commands\.ps1' '/other.ps1'
+    Add-SelfTest 'Test-AgentHook' $agentFile 'code-reviewer.md without onFailure' '(?m)^\s*onFailure: block\n' ''
+    Add-SelfTest 'Test-AgentHook' $agentFile 'code-reviewer.md with onFailure commented out' 'onFailure: block' '# onFailure: block'
+
+    Add-Result 'code-reviewer.md: no tool that edits files' $true (Test-AgentTools $agentFile)
+    foreach ($tool in 'Write', 'Edit', 'NotebookEdit') {
+        Add-SelfTest 'Test-AgentTools' $agentFile "code-reviewer.md with $tool" '(?m)^tools: (.*)$' "tools: `$1, $tool"
+    }
+    Add-SelfTest 'Test-AgentTools' $agentFile 'code-reviewer.md with Write in a YAML list' '(?m)^tools: .*$' "tools:`n  - Read`n  - Write"
+    Add-SelfTest 'Test-AgentTools' $agentFile 'code-reviewer.md without a tools list' '(?m)^tools: .*\n' ''
+
+    $index = [string](git -C $root rev-parse --path-format=absolute --git-path index)
+    Add-Result "$commitMsg`: mode 100755 in the index" $true (Test-CommitMsgMode $index)
+    foreach ($change in '--chmod=-x', '--force-remove') {
+        Copy-Item -LiteralPath $index "$temp\index" -Force
+        try { $env:GIT_INDEX_FILE = "$temp\index"; git -C $root update-index $change $commitMsg }
+        finally { $env:GIT_INDEX_FILE = $null }
+        Add-Result "self-test: $commitMsg after update-index $change" $false (Test-CommitMsgMode "$temp\index")
+    }
+}
+finally { Remove-Item -Recurse -Force -LiteralPath $temp }
+
+$results | Format-Table -AutoSize -Wrap | Out-String -Width 190 | Write-Output
+$failed = @($results | Where-Object Result -ne 'Pass').Count
+Write-Output "$($results.Count - $failed) passed, $failed failed"
+exit [int]($failed -gt 0)

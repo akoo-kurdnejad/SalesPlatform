@@ -3,6 +3,8 @@
 Long-term learning project: an e-commerce platform built with DDD, Clean Architecture, CQRS and microservices on .NET 10.
 Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECKPOINT.md); the reasoning behind settled decisions is in [docs/adr/](docs/adr/README.md) — read both first and do not re-litigate settled design choices. A new architectural decision gets a new ADR (copy `docs/adr/0000-template.md`, written in Persian) before it is implemented; a changed decision supersedes the old ADR instead of editing it. If the core decision stands and only an implementation detail changes, append a dated `## Amendment N` section instead (rules in `docs/adr/README.md`; example: ADR-0011).
 
+**Check the docs, not memory:** for .NET 10, ASP.NET Core 10 and EF Core 10 APIs and behaviour, look them up with the `microsoft-learn` MCP server (`.mcp.json`) before relying on memory.
+
 **Talk to the user in Persian.** Code, identifiers and commit messages are English. User-facing validation messages (FluentValidation) are Persian; `DomainException` messages are English.
 
 ## Current state
@@ -59,9 +61,11 @@ dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi        # ht
 docker compose -f deploy/docker-compose.yml up -d                           # fresh machine only
 dotnet pack  src/Framework/Framework.Application -c Release -o ./artifacts  # only if a NuGet package is ever needed again
 
-# Guard tests — run both after changing a hook
+# Guard tests — run them after changing a hook
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-BlockDangerous.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-CommitMsg.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-AllowReviewCommands.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-GuardWiring.ps1    # are the guards still wired?
 
 # Spec Kit (pilot for phase 1 T3/T4) — pinned to 1.4.7; constitution: .specify/memory/constitution.md
 uv tool install specify-cli==1.4.7    # then `uv tool update-shell` once; init was run with --integration claude --script ps --ignore-agent-tools
@@ -93,18 +97,20 @@ Automatic checks behind the rules above. They catch slips; they do not replace t
 | | force push to `master` | rewrites shared history |
 | | `docker volume rm`/`prune`, `docker compose down -v`, `dotnet ef database drop` | deletes local data for good |
 | | `dotnet user-secrets list` | prints the database password into the conversation |
+| `.claude/hooks/allow-review-commands.ps1` (only in the `code-reviewer` agent) | every command except `git diff`/`log`/`status` and `dotnet build`/`test SalesPlatform.slnx` with listed options, and any quote or shell operator; fails closed | a reviewer must not change anything |
 | `permissions.deny` in `.claude/settings.json` | reading any `.env` file and the user-secrets folder | secrets stay out of the conversation |
 | `.githooks/commit-msg` (any git client) | tool attribution in the final commit message, `#` lines included | also covers editors, `-F` files and amends |
 
 - When a guard blocks a command, follow its message. Do not work around it (other spelling, script file, `--no-verify`); ask the owner.
-- The attribution rule exists twice (`Find-Attribution` in the `.ps1`, and `commit-msg`): change both together and run both tests.
-- The PreToolUse hook fails open: on invalid input or its own error it warns and lets the command through.
+- The attribution rule exists twice (`Find-Attribution` in the `.ps1`, and `commit-msg`): change both together and run both their tests.
+- `block-dangerous.ps1` fails open: on invalid input or its own error it warns and lets the command through.
 
-## Project skills
+## Project skills and agents
 Step-by-step workflows in `.claude/skills/`. Use them instead of doing these tasks ad hoc:
 - `/add-migration <Name>`: create an EF Core migration, review its SQL against a checklist, run the integration tests; never applies it locally.
 - `/new-adr <title>` or `/new-adr amendment <number>`: write an ADR or an Amendment with the right number, template, status and index entry.
 - `/add-endpoint <METHOD> <route> <CommandOrQuery>`: add an endpoint from request to handler with tests; stops if a new error category is needed.
+- `code-reviewer` agent (`.claude/agents/`): read-only review of a branch or task group against `master` before a commit. Run it when the owner asks for a review.
 
 (`speckit-*` skills come from Spec Kit; do not edit them by hand.)
 
