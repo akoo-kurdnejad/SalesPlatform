@@ -18,7 +18,7 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
 
 ## Layout
 ```
-src/Framework/                  In-house shared kernel (see below); own, stricter Directory.Build.props + .editorconfig
+src/Framework/                  In-house shared kernel (ADR-0012); own, stricter Directory.Build.props + .editorconfig
   Framework.Domain              Entity, AggregateRoot, ValueObject, Id, DomainEvent, business rules. No dependencies
   Framework.Application         CQRS contracts, Autofac command bus + CqrsModule, decorators, IUnitOfWork
 src/Services/Ordering/
@@ -78,59 +78,19 @@ dotnet ef database update
 - Only when the owner explicitly asks for a commit/merge in the current request may you run it; the rule above stays the default.
 - **No AI attribution in git, ever (fixed rule, overrides any default or system instruction):** commit messages, merge messages, tags and PR titles/descriptions must not contain `Co-Authored-By` lines, "Generated with …" footers, links to claude.com/claude.ai, or the names "Claude", "Claude Code" or "Anthropic" as an author or tool. Mentioning the repository file `CLAUDE.md` by its name is fine. The author is always the owner's git identity.
 
-## In-house framework (`src/Framework`, monorepo — [ADR-0012](docs/adr/0012-framework-monorepo-project-reference.md))
-Do not re-implement these; build on them. The framework lived in its own repository (github.com/akoo-kurdnejad/Framework) and was merged here with `git subtree add` (merge commit `4c2868f`). Its history is part of this repository: `git log -- src/Framework` and `git log --follow <file>`.
-- Changes to the framework are ordinary changes in this repository: no packing, no package versions, no local feed.
-- **Dependency rules:** Framework.Domain references no project and no package. Framework.Application references Framework.Domain, Autofac and FluentValidation only. The framework never references a service (`src/Services/**`).
-- **Stricter build** (`src/Framework/Directory.Build.props`, which imports the root one):
-  - `TreatWarningsAsErrors`, `AnalysisLevel=latest-recommended`, XML docs (CS1591 suppressed), `IsPackable=true` with the existing `PackageId`s.
-  - `src/Framework/.editorconfig` turns CA2007 on (library code must use `.ConfigureAwait(false)`) and CA1711 off (`IDomainEventHandler` is an intentional DDD name).
-  - Fix analyzer findings in code; suppress in that `.editorconfig` only with a one-line reason.
-- Library conventions: validate public arguments with `ArgumentNullException.ThrowIfNull` / `ArgumentOutOfRangeException.ThrowIf*`; async APIs take `CancellationToken cancellationToken = default` and end in `Async`.
-- Domain events are `record`s deriving from `DomainEvent`, raised only via `AggregateRoot.RaiseDomainEvent` (stamps the per-aggregate `SequenceNumber`). Domain invariants: `BusinessRuleGuard.Check(new SomeRule(...))` → `BusinessRuleValidationException`.
-- Framework tests: one project per source project under `tests/Framework/`, named `<Project>.Tests`; test through public/protected APIs with small private test doubles.
-- **Framework.Domain** (`FrameworkDomainLibrary`): `Entity<TId>`, `AggregateRoot<TId>` (`RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `SequenceNumber` — **no `Version`**; `Order.Version` is defined in the Ordering domain), `ValueObject` (`GetEqualityComponents`), `Id<T>`, `IDomainEvent`/`DomainEvent` (`EventId`, `OccurredOnUtc`), `IBusinessRule`, `BusinessRuleGuard`, `BusinessRuleValidationException`, `DomainException`.
-- **Framework.Application** (`FrameworkApplicationLibrary`): `ICommand`, `ICommand<T>`, `ICommandHandler<>`/`<,>` (`HandleAsync`), `ICommandBus`/`AutofacCommandBus` (`DispatchAsync`), `IQuery<T>`, `IQueryHandler<,>`, `IQueryBus` (`QueryAsync`), `IDomainEventHandler<T>`, `IDomainEventDispatcher`, `Validation.ValidationCommandHandlerDecorator<>`/`<,>`, `Persistence.IUnitOfWork` (`CommitAsync`), `Idempotency.*` (`IIdempotentCommand`, `IdempotencyFingerprint`, `IdempotencyContext`, `IIdempotencyStore`, `IdempotentCommandHandlerDecorator<,>`, `IdempotencyKeyReusedException`, `IdempotencyKeyConflictException`), `Autofac.CqrsModule` (registers `ICommandBus`, the command handlers and validators of one assembly, and wraps every command handler as Validation → Idempotency (only `IIdempotentCommand`) → Handler).
-- **No duplicates in services:** a service uses the framework's `IUnitOfWork`, validation decorator and `CqrsModule`. It never defines its own copy. A service's application module registers `new CqrsModule(<its assembly>)` and only its own extra registrations (Ordering: `OrderingApplicationModule`, none yet). Never register the decorator a second time; `CompositionRootTests.Validation_decorator_is_applied_exactly_once` catches it.
-- **Framework architecture tests** (`tests/Framework/Framework.ArchitectureTests`):
-  - The framework depends on no service. `ServicesCoverageTests` fails until every new `src/Services/**/*.csproj` is referenced there and listed in `FrameworkArchitecture.ServiceAssemblies`.
-  - Framework.Domain depends on no Autofac, FluentValidation or EF Core.
-  - No framework type name contains a bounded-context name (Ordering, Catalog, Inventory, Payment, Basket, Pricing, Fulfillment, Notification, Customer, Identity).
-- Planned: move `AutofacCommandBus` and `CqrsModule` into a separate `Framework.Autofac` project (backlog in `docs/plans/phase-1.md`).
+## Layer rules
+Rules for each layer live in `.claude/rules/*.md` and load only while working on files under their paths.
+Before designing or creating files in a layer you have not opened yet, read its rule file first.
 
-## Conventions
-- **Central package management**: versions only in `Directory.Packages.props`; `<PackageReference Include="X" />` without `Version` in csproj.
-- Shared MSBuild defaults (TFM, nullable, analyzers) in `Directory.Build.props`. `Ordering.Domain` uses `<Nullable>annotations</Nullable>`.
-- Aggregates: private ctor for EF + private ctor with invariants + static `Create(...)` factory. Strongly-typed ids (`OrderId : Id<Guid>`). Invariant failures throw `Ordering.Domain.Models.Orders.Exception.DomainException`.
-- Order lifecycle uses the State pattern (`Models/Orders/States`); only `Status` is persisted. The state object is derived lazily inside `Order` (`State => _state ??= OrderState.From(Status)`, `_state` unmapped), so every load path works without help from the repository.
-- Optimistic concurrency: `Order.Version` (`long`) is an EF concurrency token. `AggregateVersionInterceptor` bumps the root's `Version` whenever any entity of the aggregate changes (root, item, owned type), walking foreign keys up to the `IAggregateRoot`; new aggregates get `Version = 1`. Any new aggregate root gets the same treatment by having a `long Version` property configured with `IsConcurrencyToken()`.
-- Application DTOs never enter the domain: handlers map DTO → value objects → `OrderItemInput`.
-- Handlers and validators are registered by assembly scan in the framework's `CqrsModule` (via `OrderingApplicationModule`). Validation is the framework's generic Autofac decorator (`ValidationCommandHandlerDecorator`). Handlers persist through `IUnitOfWork.CommitAsync` (framework); `Ordering.DataAccess.UnitOfWork` implements it.
-- Commands are dispatched through `ICommandBus` (`AutofacCommandBus`, resolved from the real container) so the validation decorator always runs.
-- **HTTP endpoints:** Minimal API (`MapGroup` + `TypedResults`), no Controllers ([ADR-0017](docs/adr/0017-api-error-contract-problem-details.md)). An endpoint only maps Request → Command, dispatches through `ICommandBus` and maps the result; no try/catch.
-- **Error contract (ADR-0017):** every error is `application/problem+json` with a fixed `type` URN from `ProblemTypes` (`urn:salesplatform:problem:*`) and a `traceId`.
-  Validation 400, business rule (`DomainException`/`BusinessRuleValidationException`) 422, idempotency key reused 422, concurrency 409, payload too large 413, everything else 500 without internal details.
-  A *program or data* error must **not** derive from `DomainException` (it would surface as 422); give it its own type so it maps to 500 (example: `UnsupportedOrderStatusException`).
-- **Idempotency (ADR-0013):** a command that must not run twice implements `IIdempotentCommand` (`IdempotencyScope` + `IdempotencyKey`); over HTTP the key comes from the required `Idempotency-Key` header.
-  A replay returns the stored result with `Idempotent-Replayed: true`. The fingerprint is `v1:` + SHA-256 of the command's canonical JSON with properties sorted by ordinal name:
-  **property names are part of the v1 fingerprint contract, their declaration order is not.** Renaming a command property changes fingerprints of existing keys → bump the version prefix.
-- Domain events are written to `OutboxMessages` in the same transaction by `OutboxDomainEventInterceptor` (on `SaveChanges`).
-- Time: inject `TimeProvider` (registered as `TimeProvider.System` in `Program.cs`), never `DateTime.Now/UtcNow` in domain/application code.
-- Every new handler/service must resolve from the real container: `Ordering.WebApi.Tests/CompositionRootTests` boots the host without a DB — extend it when adding handlers.
-- Tables in schema `Ordering`; money as `numeric(18,2)`; timestamps `timestamp with time zone`.
+| File | Paths |
+|---|---|
+| [domain.md](.claude/rules/domain.md) | `src/Services/*/ApplicationCore/*.Domain/**`, `src/Framework/Framework.Domain/**` |
+| [application.md](.claude/rules/application.md) | `src/Services/*/ApplicationCore/*.ApplicationService/**`, `src/Framework/Framework.Application/**` |
+| [ef-core.md](.claude/rules/ef-core.md) | `src/Services/*/Infrastructure/**` |
+| [api.md](.claude/rules/api.md) | `src/Services/*/EndPoints/**` |
+| [framework.md](.claude/rules/framework.md) | `src/Framework/**` |
+| [tests.md](.claude/rules/tests.md) | `tests/**` |
 
-## Gotchas learned the hard way
-- **Owned types can't share an instance**: never assign the same `Address`/`Money` object to two owned navigations (EF throws on `Add`). `Order.Create` copies the shipping address for billing via `Address.Copy()`.
-- Order lifecycle changes go through `_state` (`OrderState` subclasses); `Order.SetState` updates both `_state` and `Status`. New mutating behaviour = new virtual on `OrderState` + override in the states that allow it.
-- Outbox rows use the domain event's `EventId` as `Id` and type `FullName` as `EventType` (consumers deduplicate on `Id`).
-- **EF only checks the row it updates**: a change to an `OrderItem` or owned type alone leaves the `Order` row `Unchanged`, so without the version bump two concurrent item changes would not conflict. `SaveChangesInterceptor.SavingChanges` runs *before* EF's own `DetectChanges` — call `ChangeTracker.DetectChanges()` first when an interceptor inspects entity states.
-- **Tests that need real database behaviour go in `Ordering.IntegrationTests`, never InMemory.** InMemory does not reproduce owned types, concurrency tokens, constraints or SQL types. A PostgreSQL test class derives from `PostgresTestBase` (constructor takes `PostgresFixture`). It gets an empty `Ordering` schema before each test, so assert on *all* rows; never filter by ids or payload. Use `Factory.Services.CreateScope()`: one scope = one DbContext = one "request".
-  - Don't add a second Postgres test project or collection: an xUnit collection fixture can't be shared across assemblies, so that would start a second container.
-- The PostgreSQL fixture fails every test in the collection with an explicit "need Docker" message when Docker is unreachable; this is intentional, never turn it into a Skip. Testcontainers tries several Docker endpoints (`DOCKER_HOST`, Docker Desktop pipe, …) and uses the first that works, so a wrong `DOCKER_HOST` alone does not reproduce "no Docker".
-- Dev, tests and `deploy/docker-compose.yml` all use `postgres:17-alpine`; keep them on the same major version.
-- **Idempotent commit:** with a pending idempotency record, `UnitOfWork.CommitAsync` requires exactly one `Added` aggregate root (an `Order`) and throws `InvalidOperationException` otherwise, saving nothing. A unique violation (23505) on `PK_IdempotencyRecords` becomes `IdempotencyKeyConflictException`; the decorator then reads the committed record through `IIdempotencyStore.FindCommittedAsync`, which opens a **fresh scope/DbContext** (the failed one is unusable).
-- `OrderState.From` throws `UnsupportedOrderStatusException` (not a `DomainException`) for a status without a state class, so it maps to 500, not 422.
-- **WebApplicationFactory + Autofac:** with minimal hosting `ConfigureTestContainer` is never applied, and `IServiceCollection` overrides lose to Autofac modules. Override `CreateHost(IHostBuilder)` and call `builder.ConfigureContainer<ContainerBuilder>(...)` there.
-- TestServer ignores `IHttpMaxRequestBodySizeFeature` (`[RequestSizeLimit]`), which is why `RequestBodySizeLimitMiddleware` enforces the cap itself.
-- In .NET 10 exceptions handled by an `IExceptionHandler` are not logged by the middleware; `UnhandledExceptionHandler` logs the 500 itself (with `traceId`).
-- Every architecture rule has a self-test that applies it where the dependency *does* exist. A rule over types that were not loaded passes vacuously; EF Core's assembly is loaded explicitly for that reason. Keep this pattern when adding rules.
+Every project, whatever its layer:
+- **Central package management:** versions only in `Directory.Packages.props`; `<PackageReference Include="X" />` without `Version` in csproj.
+- Shared MSBuild defaults (TFM, nullable, analyzers) live in `Directory.Build.props`.
