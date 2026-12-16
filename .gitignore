@@ -365,5 +365,7 @@ FodyWeavers.xsd
 # Local env files (secrets). Templates (*.example) stay tracked.
 .env
 deploy/.env
+# Personal, per-machine instructions (shared ones live in CLAUDE.md).
+CLAUDE.local.md
 # Test output
 TestResults/

@@ -3,6 +3,9 @@
 ###############################################################################
 * text=auto
 
+# Git hooks run in sh, which fails on CRLF.
+.githooks/commit-msg text eol=lf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #
