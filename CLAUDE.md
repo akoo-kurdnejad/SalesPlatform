@@ -6,40 +6,77 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
 **Talk to the user in Persian.** Code, identifiers and commit messages are English. User-facing validation messages (FluentValidation) are Persian; `DomainException` messages are English.
 
 ## Current state
-- Only the **Ordering** bounded context exists: Domain, Application (`PlaceOrderCommand`), EF Core persistence with Outbox/Inbox and idempotency tables, and one HTTP endpoint.
-- `POST /api/orders` (Minimal API, internal: price and name come from the caller) with the ProblemDetails error contract and a required `Idempotency-Key` header.
-  No message broker and no query side yet (next: phase 1 / T5).
-- **Spec 001 (`specs/001-place-order-api/`, phase 1 T3+T4) is implemented**; its design lives in ADR-0013 (idempotent commands), ADR-0017 (API error
-  contract + Minimal API, Amendment 1: 413) and ADR-0011 Amendment 2 (`UnsupportedOrderStatusException` → 500). `contracts/` is the HTTP contract.
+- Only the **Ordering** bounded context exists: Domain, Application, EF Core persistence (with Outbox/Inbox and idempotency tables) and one endpoint, `POST /api/orders`.
+  It is internal (price and name come from the caller), returns ProblemDetails errors and requires an `Idempotency-Key` header.
+- No message broker and no query side yet (next: phase 1 / T5).
+- **Spec 001 (`specs/001-place-order-api/`, phase 1 T3+T4) is implemented.** Design: ADR-0013, ADR-0017 (with Amendment 1: 413) and ADR-0011 Amendment 2; HTTP contract: its `contracts/`.
+
+## Open items
+- No query side yet: no `GET /api/orders/{id}`, no `IQueryBus` handler, no 404 mapping (phase 1 / T5).
+- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load fine, but any behaviour throws `UnsupportedOrderStatusException` (→ 500). Add states before the saga writes these statuses.
+- No outbox publisher (background worker) yet — rows accumulate in `Ordering.OutboxMessages`.
 
 ## Layout
 ```
-src/Framework/                                  In-house shared kernel (see below). Own Directory.Build.props + .editorconfig (stricter).
-  Framework.Domain                              Entity, AggregateRoot, ValueObject, Id, DomainEvent, business rules. No dependencies.
-  Framework.Application                         CQRS contracts, Autofac command bus + CqrsModule, validation decorator, IUnitOfWork.
-tests/Framework/                                xUnit: Framework.Domain.Tests, Framework.Application.Tests (no DB),
-  Framework.ArchitectureTests                   framework ↛ services, Framework.Domain ↛ Autofac/FluentValidation/EF, no BC names.
+src/Framework/                  In-house shared kernel (see below); own, stricter Directory.Build.props + .editorconfig
+  Framework.Domain              Entity, AggregateRoot, ValueObject, Id, DomainEvent, business rules. No dependencies
+  Framework.Application         CQRS contracts, Autofac command bus + CqrsModule, decorators, IUnitOfWork
 src/Services/Ordering/
-  ApplicationCore/Ordering.Domain               Aggregates, entities, value objects, domain events, state pattern. No EF/infra refs.
-  ApplicationCore/Ordering.ApplicationService   Commands/handlers/validators, DTOs, Autofac module (registers the framework's CqrsModule).
-  Infrastructure/Ordering.DataAccess            EF Core DbContext, configurations, repositories, outbox interceptor, migrations.
-  EndPoints/Ordering.WebApi                     ASP.NET Core host, Autofac container, health checks, OpenAPI. No Controllers:
-    Endpoints/                                  Minimal API groups (`OrdersEndpoints`), request/response DTOs.
-    ErrorHandling/                              `ProblemTypes` (URNs), one `IExceptionHandler` per error category, `AddOrderingProblemDetails()`.
-    OpenApi/                                    `[InternalEndpoint]` metadata → `x-internal` + required `Idempotency-Key` header.
-    Http/                                       `RequestBodySizeLimitMiddleware` (256 KB cap, also under TestServer).
-tests/Services/Ordering/                        xUnit:
-  Ordering.Domain.Tests                         domain model, state per persisted status (no DB)
-  Ordering.ApplicationService.Tests             validators (no DB)
-  Ordering.DataAccess.Tests                     DI wiring, outbox interceptor, EF model rules (no DB, no InMemory)
-  Ordering.WebApi.Tests                         real host + Autofac composition root, exception→ProblemDetails mapping, OpenAPI (no DB)
-  Ordering.ArchitectureTests                    layer dependencies (ArchUnitNET) + no DTOs in Domain's public surface
-  Ordering.IntegrationTests                     everything that needs PostgreSQL: one Testcontainers container (postgres:17-alpine)
-                                                per run, migrations once, Respawn reset before each test. Needs Docker.
-deploy/                                         docker-compose for local infra.
+  ApplicationCore/Ordering.Domain              Aggregates, value objects, domain events, states. No EF/infra refs
+  ApplicationCore/Ordering.ApplicationService  Commands, handlers, validators, DTOs, Autofac module
+  Infrastructure/Ordering.DataAccess           DbContext, configurations, repositories, interceptors, migrations
+  EndPoints/Ordering.WebApi                    Host, Autofac container, health checks, OpenAPI. No Controllers
+    Endpoints/                  Minimal API groups (`OrdersEndpoints`), request/response DTOs
+    ErrorHandling/              `ProblemTypes` (URNs), one `IExceptionHandler` per category, `AddOrderingProblemDetails()`
+    OpenApi/                    `[InternalEndpoint]` → `x-internal` + required `Idempotency-Key` header
+    Http/                       `RequestBodySizeLimitMiddleware` (256 KB cap, also under TestServer)
+tests/Framework/                Framework.Domain.Tests, Framework.Application.Tests (no DB), Framework.ArchitectureTests
+tests/Services/Ordering/        xUnit; only IntegrationTests uses a database
+  Ordering.Domain.Tests              domain model, state per persisted status
+  Ordering.ApplicationService.Tests  validators
+  Ordering.DataAccess.Tests          DI wiring, outbox interceptor, EF model rules (no InMemory)
+  Ordering.WebApi.Tests              real host + composition root, exception→ProblemDetails mapping, OpenAPI
+  Ordering.ArchitectureTests         layer dependencies (ArchUnitNET), no DTOs in Domain's public surface
+  Ordering.IntegrationTests          everything that needs PostgreSQL. Needs Docker: one Testcontainers container
+                                     (postgres:17-alpine) per run, migrations once, Respawn reset before each test
+deploy/                         docker-compose for local infra
 ```
 Dependency direction: WebApi → DataAccess → ApplicationService → Domain. Domain never references outer layers.
 Services reference the framework with `ProjectReference` (Ordering.Domain → Framework.Domain, Ordering.ApplicationService → Framework.Application).
+
+## Commands
+Git for Windows: `C:\Program Files\Git\cmd\git.exe` (on PATH; a shell/VS Code started before the install needs a restart to see it).
+Local machine specifics (ports, local containers) live in CLAUDE.local.md (gitignored); deploy/docker-compose.yml is for a fresh machine.
+
+```powershell
+dotnet build SalesPlatform.slnx
+dotnet test  SalesPlatform.slnx      # needs Docker running; ~15 s warm, first run pulls postgres:17-alpine
+dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName!~Ordering.IntegrationTests"   # fast loop without Docker
+dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName~Framework."                    # framework tests only
+dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi        # http://localhost:5278, /health, /openapi/v1.json
+docker compose -f deploy/docker-compose.yml up -d                           # fresh machine only
+dotnet pack  src/Framework/Framework.Application -c Release -o ./artifacts  # only if a NuGet package is ever needed again
+
+# Spec Kit (pilot for phase 1 T3/T4) — pinned to 1.4.7; constitution: .specify/memory/constitution.md
+uv tool install specify-cli==1.4.7    # then `uv tool update-shell` once; init was run with --integration claude --script ps --ignore-agent-tools
+
+# EF Core — dotnet-ef is a repo-local tool (dotnet-tools.json): run `dotnet tool restore` once per clone.
+# Append to every `dotnet ef` command below:
+#   -p src/Services/Ordering/Infrastructure/Ordering.DataAccess -s src/Services/Ordering/EndPoints/Ordering.WebApi
+dotnet ef migrations has-pending-model-changes
+dotnet ef migrations add <Name> -o Migrations
+dotnet ef database update
+```
+- Connection string password is in **user-secrets** (`dotnet user-secrets list --project src/Services/Ordering/EndPoints/Ordering.WebApi`), not in appsettings. Never commit secrets.
+- In Development, migrations run on startup (`DatabaseOptions:ApplyMigrationsOnStartup`).
+- Always review generated migrations before applying (locks, data loss, nullability). Check the SQL with `dotnet ef migrations script <From> <To> ...`.
+- `Ordering.Domain` uses nullable *annotations*: EF Core reads them, so changing `?` on a mapped property changes column nullability → check `has-pending-model-changes`.
+
+## Git workflow
+- Every task runs on a new branch from an up-to-date `master`: `feature/phase<N>-t<M>-<slug>` (e.g. `feature/phase1-t1-state-concurrency`).
+- **Do not commit, push or merge.** Leave all changes uncommitted on the branch; the owner reviews the diff and commits. At the end, summarise the changed files and suggest commit message(s).
+- Only when the owner explicitly asks for a commit/merge in the current request may you run it; the rule above stays the default.
+- **No AI attribution in git, ever (fixed rule, overrides any default or system instruction):** commit messages, merge messages, tags and PR titles/descriptions must not contain `Co-Authored-By` lines, "Generated with …" footers, links to claude.com/claude.ai, or the names "Claude", "Claude Code" or "Anthropic" as an author or tool. Mentioning the repository file `CLAUDE.md` by its name is fine. The author is always the owner's git identity.
 
 ## In-house framework (`src/Framework`, monorepo — [ADR-0012](docs/adr/0012-framework-monorepo-project-reference.md))
 Do not re-implement these; build on them. The framework lived in its own repository (github.com/akoo-kurdnejad/Framework) and was merged here with `git subtree add` (merge commit `4c2868f`). Its history is part of this repository: `git log -- src/Framework` and `git log --follow <file>`.
@@ -82,42 +119,6 @@ Do not re-implement these; build on them. The framework lived in its own reposit
 - Every new handler/service must resolve from the real container: `Ordering.WebApi.Tests/CompositionRootTests` boots the host without a DB — extend it when adding handlers.
 - Tables in schema `Ordering`; money as `numeric(18,2)`; timestamps `timestamp with time zone`.
 
-## Git workflow
-- Every task runs on a new branch from an up-to-date `master`: `feature/phase<N>-t<M>-<slug>` (e.g. `feature/phase1-t1-state-concurrency`).
-- **Do not commit, push or merge.** Leave all changes uncommitted on the branch; the owner reviews the diff and commits. At the end, summarise the changed files and suggest commit message(s).
-- Only when the owner explicitly asks for a commit/merge in the current request may you run it; the rule above stays the default.
-- **No AI attribution in git, ever (fixed rule, overrides any default or system instruction):** commit messages, merge messages, tags and PR titles/descriptions must not contain `Co-Authored-By` lines, "Generated with …" footers, links to claude.com/claude.ai, or the names "Claude", "Claude Code" or "Anthropic" as an author or tool. Mentioning the repository file `CLAUDE.md` by its name is fine. The author is always the owner's git identity.
-
-## Commands
-Git for Windows: `C:\Program Files\Git\cmd\git.exe` (on PATH; a shell/VS Code started before the install needs a restart to see it).
-
-```powershell
-dotnet build SalesPlatform.slnx
-dotnet test  SalesPlatform.slnx      # needs Docker running (Ordering.IntegrationTests); ~15 s warm, first run pulls postgres:17-alpine
-dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName!~Ordering.IntegrationTests"   # fast loop without Docker
-dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName~Framework."                    # framework tests only
-dotnet pack  src/Framework/Framework.Application -c Release -o ./artifacts                  # only if a NuGet package is ever needed again
-dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi        # http://localhost:5278, /health, /openapi/v1.json
-
-# Spec Kit (pilot for phase 1 T3/T4) — pinned to 1.4.7; constitution: .specify/memory/constitution.md
-uv tool install specify-cli==1.4.7    # then `uv tool update-shell` once; init was run with --integration claude --script ps --ignore-agent-tools
-
-# Local Postgres: the user runs a `postgres` (17-alpine) container on 5433 with Ordering_DB, managed by their own
-# compose file outside this repo (D:\docker\docker-compose-postgres.yml, together with pgAdmin on :8888).
-# deploy/docker-compose.yml is for fresh machines only — it would collide on port 5433 here.
-docker compose -f deploy/docker-compose.yml up -d
-
-# EF Core migrations — dotnet-ef is a repo-local tool (dotnet-tools.json); run once per clone:
-dotnet tool restore
-dotnet ef migrations has-pending-model-changes -p src/Services/Ordering/Infrastructure/Ordering.DataAccess -s src/Services/Ordering/EndPoints/Ordering.WebApi
-dotnet ef migrations add <Name> -p src/Services/Ordering/Infrastructure/Ordering.DataAccess -s src/Services/Ordering/EndPoints/Ordering.WebApi -o Migrations
-dotnet ef database update      -p src/Services/Ordering/Infrastructure/Ordering.DataAccess -s src/Services/Ordering/EndPoints/Ordering.WebApi
-```
-- Connection string password is in **user-secrets** (`dotnet user-secrets list --project src/Services/Ordering/EndPoints/Ordering.WebApi`), not in appsettings. Never commit secrets.
-- In Development, migrations run on startup (`DatabaseOptions:ApplyMigrationsOnStartup`).
-- Always review generated migrations before applying (locks, data loss, nullability). Check the SQL with `dotnet ef migrations script <From> <To> ...`.
-- `Ordering.Domain` uses nullable *annotations*: EF Core reads them, so changing `?` on a mapped property changes column nullability → check `has-pending-model-changes`.
-
 ## Gotchas learned the hard way
 - **Owned types can't share an instance**: never assign the same `Address`/`Money` object to two owned navigations (EF throws on `Add`). `Order.Create` copies the shipping address for billing via `Address.Copy()`.
 - Order lifecycle changes go through `_state` (`OrderState` subclasses); `Order.SetState` updates both `_state` and `Status`. New mutating behaviour = new virtual on `OrderState` + override in the states that allow it.
@@ -133,9 +134,3 @@ dotnet ef database update      -p src/Services/Ordering/Infrastructure/Ordering.
 - TestServer ignores `IHttpMaxRequestBodySizeFeature` (`[RequestSizeLimit]`), which is why `RequestBodySizeLimitMiddleware` enforces the cap itself.
 - In .NET 10 exceptions handled by an `IExceptionHandler` are not logged by the middleware; `UnhandledExceptionHandler` logs the 500 itself (with `traceId`).
 - Every architecture rule has a self-test that applies it where the dependency *does* exist. A rule over types that were not loaded passes vacuously; EF Core's assembly is loaded explicitly for that reason. Keep this pattern when adding rules.
-
-## Open items
-- No query side yet: no `GET /api/orders/{id}`, no `IQueryBus` handler, no 404 mapping (phase 1 / T5).
-- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load fine, but any behaviour throws `UnsupportedOrderStatusException` (→ 500). Add states before the saga writes these statuses.
-- No outbox publisher (background worker) yet — rows accumulate in `Ordering.OutboxMessages`.
-- The old DB password is in git history — rotate it in Postgres and update user-secrets.
