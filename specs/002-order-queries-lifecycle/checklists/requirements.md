@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -35,3 +35,7 @@
 - سقف طول دلیل لغو (مورد باز چهارم کاربر) به‌خاطر سقف سه نشانگر با پیش‌فرض 500 نویسه در FR-012 و Assumptions آمده؛ در `clarify` قابل تغییر است.
 - FR-007 و SC-001 به «مسیر جدای خواندن» و «مدل رفتاری» اشاره می‌کنند. این صراحتاً از درخواست مالک و Constitution (اصل III) آمده و عمداً نگه داشته شده؛ نام فناوری ندارد.
 - ADR-0017 و ADR-0011 فقط به‌عنوان مرجع قرارداد آمده‌اند، نه جزئیات پیاده‌سازی.
+
+- **Clarified (2026-12-16/17, owner):** FR-011 repeated cancel/confirm = idempotent no-op (no second event, first reason kept;
+  ADR-0011 Amendment 3); FR-017 optional ETag / If-Match → new category "precondition failed" (ADR-0017 amendment, with
+  "not found"); FR-005 page size default 20, max 100, no status filter (YAGNI).
