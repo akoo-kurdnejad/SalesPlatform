@@ -1,0 +1,200 @@
+# Implementation Plan: خواندن سفارش‌ها و لغو و تأیید سفارش از طریق API
+
+**Branch**: `feature/phase1-t5-order-queries-lifecycle` | **Date**: 2026-12-17 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `specs/002-order-queries-lifecycle/spec.md` (Clarified 2026-12-17)
+
+**Scope**: phase 1، T5، [docs/plans/phase-1.md](../../docs/plans/phase-1.md).
+
+**ADRهای این Feature**:
+- [ADR-0006](../../docs/adr/0006-cqrs-command-query-handlers.md) (Accepted): Query مستقیم از دیتابیس به DTO، بدون Aggregate
+- [ADR-0011 Amendment 3](../../docs/adr/0011-order-lifecycle-state-pattern.md) (**Proposed**): تکرار گذار به وضعیت فعلی
+- [ADR-0017 Amendment 2](../../docs/adr/0017-api-error-contract-problem-details.md) (**Proposed**): `not-found` (404) و `precondition-failed` (412)
+
+## Summary
+
+چهار Endpoint داخلی به سرویس Ordering اضافه می‌شود:
+
+| Endpoint | از مسیر | موفق |
+|---|---|---|
+| `GET /api/orders/{id}` | `IQueryBus` → `GetOrderByIdQuery` | 200 + `ETag` |
+| `GET /api/orders?customerId=&page=&pageSize=` | `IQueryBus` → `GetCustomerOrdersQuery` | 200 |
+| `POST /api/orders/{id}/cancel` | `ICommandBus` → `CancelOrderCommand` | 200 + `ETag` جدید |
+| `POST /api/orders/{id}/confirm` | `ICommandBus` → `ConfirmOrderCommand` | 200 + `ETag` جدید |
+
+- **خواندن:** Query Handlerها در DataAccess، مستقیم با `OrderingDbContext`، با `AsNoTracking` و `Select` به DTO. منبع آن‌ها
+  ردیف‌های خواندنی است، نه `DbSet<Order>` ([R2](research.md#r2-منبع-query-ردیف-خواندنی-نه-dbsetorder)).
+- **نوشتن:** Handler سفارش را از Repository می‌گیرد، نسخه اعلام‌شده را بررسی می‌کند، رفتار Aggregate را صدا می‌زند و Commit می‌کند.
+- **تکرار:** لغو یا تأیید دوباره، موفقیت بی‌اثر است. `Idempotency-Key` لازم نیست.
+
+جزئیات: [research.md](research.md)، [data-model.md](data-model.md)، [contracts/](contracts/)، [quickstart.md](quickstart.md).
+
+## Technical Context
+
+**Language/Version**: C# 14 / .NET 10
+
+**Primary Dependencies**: ASP.NET Core 10 (Minimal API)، EF Core 10 + Npgsql، Autofac، FluentValidation. **بدون Package جدید.**
+
+**Storage**: PostgreSQL 17، schema `Ordering`. بدون جدول یا ستون جدید. یک Index جدید روی `Orders`.
+
+**Testing**: xUnit. رفتار دیتابیس فقط در Ordering.IntegrationTests (Testcontainers). قاعده SC-001 در Ordering.ArchitectureTests (ArchUnitNET).
+
+**Target Platform**: Linux container / Windows dev
+
+**Project Type**: Web service (Ordering) و کتابخانه Shared Kernel (`src/Framework`)
+
+**Performance Goals**: هدف عددی در این فاز نیست (Spec، Assumptions). فهرست از Index ترکیبی استفاده می‌کند و اقلام بارگذاری نمی‌شوند.
+
+**Constraints**:
+- خواندن هیچ اثری ندارد (FR-006).
+- تغییر وضعیت و رویداد آن اتمیک‌اند (FR-013).
+- از دو تغییر هم‌زمان حداکثر یکی موفق است (FR-015).
+
+**Scale/Scope**: 4 Endpoint، 2 Query، 2 Command، 1 Index، 2 نوع جدید در Framework.Application. حداکثر 100 ردیف در هر صفحه.
+
+## پیش‌شرط (412) در برابر تعارض هم‌زمانی (409)
+
+این دو یکی نیستند و هر دو لازم‌اند:
+
+| | **412** `precondition-failed` | **409** `concurrency-conflict` |
+|---|---|---|
+| سؤال | آیا سفارش از زمانی که **فراخواننده آن را دید** عوض شده؟ | آیا سفارش از زمانی که **همین درخواست آن را بارگذاری کرد** عوض شده؟ |
+| چه کسی می‌سنجد | Handler، قبل از هر تغییر | PostgreSQL، در `UPDATE ... WHERE "Version" = @original` |
+| با چه چیزی | `ExpectedVersion` (از `If-Match`) با `order.Version` | Concurrency token در EF |
+| کِی فعال است | فقط وقتی فراخواننده `If-Match` بفرستد | همیشه |
+| Exception | `OrderVersionMismatchException` (جدید) | `DbUpdateConcurrencyException` (موجود) |
+| بازه پوشش | از خواندن فراخواننده تا بارگذاری در Handler؛ ثانیه یا ساعت | از بارگذاری در Handler تا Commit؛ میلی‌ثانیه |
+
+**چرا 412 جای 409 را نمی‌گیرد:** دو درخواست هم‌زمان می‌توانند هر دو `If-Match: "1"` بفرستند و هر دو از بررسی Handler رد شوند،
+چون هیچ‌کدام هنوز Commit نکرده است. فقط Concurrency token دومی را متوقف می‌کند، و پاسخ آن **409** است، حتی با `If-Match`.
+
+**چرا 409 جای 412 را نمی‌گیرد:** اگر سفارش یک ساعت پیش عوض شده باشد، Handler نسخه جدید را بارگذاری می‌کند و EF تعارضی نمی‌بیند.
+
+### ترتیب بررسی در لغو و تأیید
+
+| # | بررسی | پاسخ |
+|---|---|---|
+| 1 | اندازه بدنه (فقط لغو) | 413 |
+| 2 | بدنه خوانا، قالب شناسه و `If-Match`، طول دلیل | 400 |
+| 3 | سفارش وجود دارد | 404 |
+| 4 | `ExpectedVersion` برابر `order.Version` | 412 |
+| 5 | رفتار State: انجام، بی‌اثر، یا رد | 200، 422، یا 500 برای وضعیت بدون State |
+| 6 | Commit | 409 اگر نسخه در این فاصله عوض شده باشد |
+
+پیامد این ترتیب برای تکرار: اگر فراخواننده با `If-Match: "1"` لغو کند، پاسخ را از دست بدهد و **همان** درخواست را دوباره بفرستد،
+نسخه حالا 2 است و پاسخ **412** است، نه 200 بی‌اثر. بدون `If-Match` همان تکرار 200 می‌گیرد. در قرارداد مستند شده است
+(سؤال باز 1).
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+مرجع: [constitution.md](../../.specify/memory/constitution.md) v1.0.0.
+
+| # | اصل | قبل از Research | بعد از Design | شرح |
+|---|---|---|---|---|
+| I | جهت وابستگی | ✅ | ✅ | Query، DTO و Exceptionها در ApplicationService؛ Query Handler و ردیف‌ها در DataAccess؛ هدرها فقط در WebApi. `ExpectedVersion` یک `long?` است، پس Application از HTTP چیزی نمی‌داند. |
+| II | DDD و مرز DTO | ✅ | ✅ | قاعده «تکرار بی‌اثر» داخل Stateهای Aggregate است، نه در Handler. DTO وارد Domain نمی‌شود. |
+| III | CQRS | ⚠️ | ✅ | `context.Orders.Select(...)` به نوع `Order` وابسته می‌ماند و SC-001 را رد می‌کرد. با ردیف خواندنی حل شد (R2). |
+| IV | DB جدا و Outbox | ✅ | ✅ | رویداد در همان `SaveChanges`. حالت بی‌اثر هیچ ردیفی نمی‌نویسد. |
+| V | Framework کوچک | ✅ | ⚠️ با توجیه | دو نوع عام: `AutofacQueryBus` و `ValidationQueryHandlerDecorator`. بدون نام BC و بدون Package. → [Complexity Tracking](#complexity-tracking) |
+| VI | ADR قبل از پیاده‌سازی | ✅ | ✅ برای Plan؛ **شرط پیاده‌سازی** | هر دو Amendment نوشته شده‌اند ولی **Proposed** هستند. تا مالک آن‌ها را Accepted نکند، `/speckit-implement` نباید شروع شود. |
+| Q1 | هر رفتار با تست | ✅ | ✅ | نگاشت FR و SC به تست در [quickstart.md](quickstart.md). |
+| Q2 | رفتار DB روی Postgres واقعی | ✅ | ✅ | Index، ترتیب، شمارش، Mapping ردیف‌ها و هم‌زمانی در IntegrationTests. |
+| Q3 | Architecture tests | ✅ | ✅ | قاعده جدید SC-001 با Self-test. |
+| S1 | Endpoint داخلی | ✅ | ✅ | هر چهار Endpoint با `x-internal` و توضیح FR-020. |
+| S2 | Secret | ✅ | ✅ | تغییری نیست. |
+| G | Git و زبان | ✅ | ✅ | بدون Commit؛ سندها فارسی، شناسه‌ها انگلیسی. |
+
+**نتیجه Gate: Pass.** تخلف توجیه‌نشده‌ای نیست. پیش‌شرط شروع پیاده‌سازی: Accepted شدن دو Amendment.
+
+### سازگاری تصمیم «بدون Idempotency-Key» با Spec و ADR-0013
+
+تناقضی پیدا نشد:
+- Spec FR-011 همین رفتار را می‌خواهد و صریح می‌گوید کلید لازم نیست.
+- عنوان و دامنه ADR-0013 «Commandهای **ایجادکننده**» است. برای Commandهای تغییر وضعیت فقط می‌گوید آن مکانیزم کافی نیست و برای
+  پوشش آن‌ها باید گسترش یابد. این Feature مکانیزم ADR-0013 را استفاده نمی‌کند، پس گسترشی لازم نیست: وضعیت فعلی سفارش تکرار را
+  نشان می‌دهد. Amendment 3 این را ثبت می‌کند.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/002-order-queries-lifecycle/
+├── spec.md
+├── plan.md                         # این فایل
+├── research.md                     # تصمیم‌های R1 تا R12
+├── data-model.md
+├── quickstart.md
+├── contracts/orders.openapi.yaml   # چهار Endpoint
+├── checklists/requirements.md
+└── tasks.md                        # /speckit-tasks؛ هنوز ساخته نشده
+
+specs/001-place-order-api/contracts/problem-types.md   # + دو دسته (تنها مرجع URNها)
+docs/adr/0011-...md                                    # + Amendment 3 (Proposed)
+docs/adr/0017-...md                                    # + Amendment 2 (Proposed)
+docs/adr/README.md                                     # ستون وضعیت
+```
+
+### Source Code (repository root)
+
+```text
+src/Framework/Framework.Application/
+├── Autofac/AutofacQueryBus.cs                     # جدید؛ هم‌الگو با AutofacCommandBus
+├── Autofac/CqrsModule.cs                          # ثبت IQueryBus و Decorator
+└── Validation/ValidationQueryHandlerDecorator.cs  # جدید
+
+src/Services/Ordering/
+├── ApplicationCore/Ordering.Domain/Models/Orders/States/
+│   ├── ConfirmedOrderState.cs                     # Confirm بی‌اثر
+│   └── CancelledOrderState.cs                     # Cancel بی‌اثر
+├── ApplicationCore/Ordering.ApplicationService/
+│   ├── DTOs/Orders/                               # DTOهای خواندن و OrderLifecycleResultDTO
+│   ├── Exceptions/                                # OrderNotFoundException، OrderVersionMismatchException
+│   ├── Features/Orders/Commands/                  # Cancel و Confirm: Command، Handler، Validator
+│   └── Features/Orders/Queries/                   # دو Query و Validator (بدون Handler)
+├── Infrastructure/Ordering.DataAccess/
+│   ├── Configuration/OrderConfiguration.cs        # Index ترکیبی
+│   ├── IoC/OrderingPersistenceModule.cs           # Scan کردن Query Handlerها
+│   ├── Queries/                                   # جدید: دو Handler، OrderReadRow، OrderItemReadRow و Configuration
+│   └── Migrations/                                # بعداً با /add-migration AddOrdersCustomerListIndex
+└── EndPoints/Ordering.WebApi/
+    ├── Endpoints/Orders/                          # چهار Endpoint، Request و Responseها
+    ├── ErrorHandling/                             # دو URN، دو IExceptionHandler، If-Match در HeaderFields
+    ├── Http/                                      # خواندن If-Match، نوشتن ETag، تبدیل شناسه و عدد
+    ├── OpenApi/                                   # قالب پارامترها و هدرها
+    └── Ordering.WebApi.http                       # مسیر ثبت ← خواندن ← تأیید ← لغو (SC-006)
+
+tests/                                             # نگاشت در quickstart.md
+```
+
+**Structure Decision**: ساختار موجود حفظ می‌شود. تنها پوشه‌های جدید `DataAccess/Queries`، `ApplicationService/Features/Orders/Queries`
+و `ApplicationService/Exceptions` هستند.
+
+## ریسک‌ها
+
+| ریسک | اثر | کاهش |
+|---|---|---|
+| ردیف‌های خواندنی نام ستون‌ها را دوباره تعریف می‌کنند | تغییر نام ستون در مدل نوشتن، خواندن را می‌شکند | تست مدل: هر ستون ردیف در جدول مدل نوشتن وجود دارد. تست Integration: همه فیلدها با مقدار واقعی خوانده می‌شوند. |
+| `CREATE INDEX` معمولی روی جدول پُر، نوشتن را قفل می‌کند | توقف ثبت سفارش هنگام Migration | امروز داده تولیدی وجود ندارد. در `/add-migration` دوباره بررسی می‌شود. |
+| Offset برای صفحه‌های دور کند است و ثبت سفارش بین دو درخواست صفحه‌ها را جابه‌جا می‌کند | تکرار یا جاافتادگی یک ردیف | محدودیت پذیرفته‌شده در Spec. Keyset وقتی حجم واقعاً زیاد شد. |
+| `count` و صفحه دو Query جدا هستند | `totalCount` ممکن است یک لحظه با صفحه نخواند | پذیرفته‌شده؛ تراکنش Snapshot برای این کار لازم نیست. |
+| لغو و تأیید بدون احراز هویت | هر فراخواننده داخلی هر سفارشی را تغییر می‌دهد | ریسک پذیرفته‌شده تا فاز 5؛ `x-internal` و توضیح صریح (FR-020). |
+
+## سؤال‌های باز
+
+هیچ‌کدام مانع `/speckit-tasks` نیست. هر کدام پیش‌فرضی دارد که Plan روی آن بنا شده است.
+
+1. **تکرار همان درخواست با `If-Match` قدیمی** 412 می‌گیرد، طبق تصمیم «مقایسه نسخه قبل از هر چیز». RFC 9110 (بخش 13.1.1) اجازه
+   می‌دهد در این حالت پاسخ موفق داده شود اگر تغییر قبلاً اعمال شده باشد. پیش‌فرض Plan: 412.
+2. **`If-Match: *`، فهرست چند برچسب و برچسب ضعیف** (`W/"1"`) همگی 400 می‌گیرند، چون تنها قالب پذیرفته‌شده `"<version>"` است.
+   این از RFC محدودتر است.
+3. **`sku`** در فهرست فیلدهای FR-001 نیست، پس در پاسخ جزئیات نیامده است، با این‌که ذخیره می‌شود.
+
+## Complexity Tracking
+
+| مورد | چرا لازم است | گزینه ساده‌تر و دلیل رد |
+|---|---|---|
+| ردیف‌های خواندنی `OrderReadRow` و `OrderItemReadRow` در DataAccess | تنها راهی که هم `Select` مستقیم روی DbContext را نگه می‌دارد و هم وابستگی Handler به `Order` را واقعاً حذف می‌کند (SC-001) | `context.Orders.Select(...)`: Aggregate ساخته نمی‌شود، ولی نوع `Order` در امضای `DbSet` و عبارت Lambda هست و آزمون معماری را رد می‌کند. تضعیف آزمون، Constitution را نقض می‌کرد. |
+| `ValidationQueryHandlerDecorator` در Framework | FR-018 برای Query هم خطای 400 به ازای هر فیلد می‌خواهد و Constitution III می‌گوید Cross-cutting فقط با Decorator | اعتبارسنجی در Endpoint یا Handler: Queryهای بعدی آن را فراموش می‌کنند و قاعده در دو جا پخش می‌شود. |

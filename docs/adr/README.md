@@ -17,10 +17,10 @@
 | [0008](0008-postgresql-efcore-database-per-service.md) | PostgreSQL + EF Core، دیتابیس جدا برای هر سرویس | Accepted | Checkpoint + کد |
 | [0009](0009-transactional-outbox-inbox.md) | Transactional Outbox / Inbox برای رویدادها | Accepted (Outbox نوشتن) / Proposed (انتشار، Inbox) | Checkpoint + کد |
 | [0010](0010-autofac-di-container.md) | Autofac به‌عنوان DI Container | Accepted | کد |
-| [0011](0011-order-lifecycle-state-pattern.md) | مدل‌سازی چرخه عمر سفارش با State Pattern | Accepted + Amendment 1 (2026-12-03: بازسازی Lazy State) + Amendment 2 (2026-12-04: `UnsupportedOrderStatusException`) | کد |
+| [0011](0011-order-lifecycle-state-pattern.md) | مدل‌سازی چرخه عمر سفارش با State Pattern | Accepted + Amendment 1 (2026-12-03: بازسازی Lazy State) + Amendment 2 (2026-12-04: `UnsupportedOrderStatusException`) + Amendment 3 (2026-12-17: تکرار گذار بی‌اثر، **Proposed**) | کد |
 | [0012](0012-framework-monorepo-project-reference.md) | ادغام Framework در Monorepo با ProjectReference | Accepted (جایگزین 0005) | کد + ادغام Framework |
 | [0013](0013-idempotent-commands.md) | Idempotency برای Commandهای ایجادکننده با Decorator و سابقه در همان تراکنش | Accepted | Spec 001 + phase-1 (T4) |
-| [0017](0017-api-error-contract-problem-details.md) | قرارداد خطای HTTP با ProblemDetails و Endpointها با Minimal API | Accepted + Amendment 1 (2026-12-11: سقف بدنه و `payload-too-large`) | Spec 001 + phase-1 (T3) |
+| [0017](0017-api-error-contract-problem-details.md) | قرارداد خطای HTTP با ProblemDetails و Endpointها با Minimal API | Accepted + Amendment 1 (2026-12-11: سقف بدنه و `payload-too-large`) + Amendment 2 (2026-12-17: `not-found` و `precondition-failed`، **Proposed**) | Spec 001 + phase-1 (T3) |
 | [0018](0018-spec-driven-development-with-spec-kit.md) | ادامه Spec-Driven Development با Spec Kit برای فیچرهای رفتاری | Accepted | ارزیابی بعد از T4 (phase-1) |
 
 ## ADRهای آینده (هنوز تصمیم‌گیری نشده)

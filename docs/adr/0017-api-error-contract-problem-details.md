@@ -1,6 +1,6 @@
 # ADR-0017: قرارداد خطای HTTP با ProblemDetails و Endpointها با Minimal API
 
-**وضعیت:** Accepted
+**وضعیت:** Accepted — با **Amendment 1** (2026-12-11): سقف بدنه و `payload-too-large`، و **Amendment 2** (2026-12-17، **Proposed**): `not-found` و `precondition-failed` (هر دو در انتهای همین سند).
 **تاریخ:** 2026-12-04
 **تصمیم‌گیرنده:** مالک پروژه
 
@@ -139,3 +139,56 @@
 - `ProblemDetailsMappingTests`: بدنه 300 KB با `Content-Length` و بدون آن (Chunked) → 413 با `payload-too-large`، `traceId` و بدون Dispatch.
 - بزرگ‌ترین سفارش معتبر (50 قلم با نام 200 نویسه‌ای) → 201.
 - بررسی دستی روی Kestrel (`dotnet run`): هر دو حالت 413 با همین بدنه.
+
+## Amendment 2 (2026-12-17): دسته‌های `not-found` (404) و `precondition-failed` (412)
+
+**وضعیت:** Proposed
+**تصمیم‌گیرنده:** مالک پروژه
+**مرجع:** [spec 002](../../specs/002-order-queries-lifecycle/spec.md) (FR-002، FR-017، FR-019)، [plan 002](../../specs/002-order-queries-lifecycle/plan.md)
+**دامنه:** دو دسته خطای جدید. Minimal API، زنجیره `IExceptionHandler`، URNهای قبلی، `traceId` و معنای 409 تغییری نمی‌کنند.
+
+### زمینه
+- T5 اولین Endpointهایی را می‌سازد که یک سفارش موجود را هدف می‌گیرند. سفارش ممکن است وجود نداشته باشد، و این ADR نگاشت 404 را به T5 سپرده بود.
+- جزئیات سفارش `ETag` دارد و فراخواننده می‌تواند آن را با `If-Match` همراه لغو یا تأیید بفرستد. برای «سفارش از نسخه‌ای که دیدی عوض شده»
+  دسته‌ای وجود ندارد.
+
+### تصمیم
+1. **دسته‌های جدید**:
+
+| Exception | Status | `type` |
+|---|---|---|
+| `OrderNotFoundException` | 404 | `urn:salesplatform:problem:not-found` |
+| `OrderVersionMismatchException` | 412 | `urn:salesplatform:problem:precondition-failed` |
+
+   - هر دو بدون `detail` و `errors`؛ فقط `type`، `title`، `status` و `traceId`.
+   - هیچ‌کدام از `DomainException` مشتق نمی‌شوند، وگرنه 422 می‌شدند.
+   - هر کدام یک `IExceptionHandler` دارد که قبل از `UnhandledExceptionHandler` ثبت می‌شود.
+2. **404 منبع در برابر 404 مسیر**: `not-found` یعنی مسیر درست است ولی سفارش وجود ندارد. 404 خودکار برای مسیر ناشناخته همان `type` پیش‌فرض Framework را نگه می‌دارد.
+3. **412 در برابر 409**:
+   - **412**: فراخواننده نسخه‌ای را اعلام کرده و Handler **قبل از هر تغییر** می‌بیند نسخه فعلی فرق دارد. فقط با `If-Match` رخ می‌دهد.
+   - **409**: سفارش بین بارگذاری و ذخیره **همین درخواست** عوض شده است (`DbUpdateConcurrencyException`). با `If-Match` و بدون آن ممکن است.
+4. **`If-Match` بدقالب** دسته جدید نیست: 400 `validation`، با خطا زیر کلید `If-Match`. تنها قالب پذیرفته‌شده یک برچسب قوی `"<version>"` است.
+
+### گزینه‌ها
+| گزینه | مزایا | معایب |
+|---|---|---|
+| **Exception با URN جدا برای هر دسته (انتخاب‌شده)** | همان سازوکار موجود؛ خواندن و نوشتن یک مسیر خطا دارند؛ فراخواننده دسته را از `type` می‌شناسد | Exception برای جریان مورد انتظار |
+| `TypedResults.NotFound()` در Endpoint | بدون Exception | `type` پیش‌فرض Framework؛ Commandها به مسیر جدا نیاز دارند |
+| 409 برای نسخه قدیمی | بدون URN جدید | دو علت متفاوت با یک دسته؛ خلاف معنای `If-Match` در HTTP |
+| 422 برای سفارش ناموجود | بدون URN جدید | سفارش ناموجود نقض قاعده کسب‌وکار نیست |
+
+### پیامدها
+- **مثبت:** فراخواننده از `type` می‌فهمد چه کند. کار لازم برای 409، 412 و 422 در [problem-types.md](../../specs/001-place-order-api/contracts/problem-types.md) آمده است.
+- **منفی:** فراخواننده باید سه دسته نزدیک به هم (409، 412، 422) را بشناسد.
+- **بازبینی:** سرویس دوم همین دو دسته را لازم دارد. آن زمان Exception پایه و Handlerها با هم برای انتقال به Framework بررسی می‌شوند.
+
+### اعتبارسنجی
+- `ProblemDetailsMappingTests`: هر دو Exception → Status، `type` و `traceId` درست، بدون `detail`.
+- Integration روی PostgreSQL: نسخه قدیمی → 412 بدون تغییر و بدون رویداد؛ دو درخواست هم‌زمان با یک `If-Match` → یکی 200 و دیگری 409.
+
+### اقدامات
+- [ ] پذیرش این Amendment توسط مالک پروژه (Proposed → Accepted)
+- [x] به‌روزرسانی [problem-types.md](../../specs/001-place-order-api/contracts/problem-types.md) (با علامت Proposed)
+- [ ] دو ثابت در `ProblemTypes` و دو `IExceptionHandler`
+- [ ] افزودن `If-Match` به `ValidationExceptionHandler.HeaderFields`
+- [ ] به‌روزرسانی جدول خطا در `.claude/rules/api.md`
