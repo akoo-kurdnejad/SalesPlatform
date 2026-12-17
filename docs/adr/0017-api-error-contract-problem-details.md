@@ -1,6 +1,6 @@
 # ADR-0017: قرارداد خطای HTTP با ProblemDetails و Endpointها با Minimal API
 
-**وضعیت:** Accepted — با **Amendment 1** (2026-12-11): سقف بدنه و `payload-too-large`، و **Amendment 2** (2026-12-17، **Proposed**): `not-found` و `precondition-failed` (هر دو در انتهای همین سند).
+**وضعیت:** Accepted — با **Amendment 1** (2026-12-11): سقف بدنه و `payload-too-large`، و **Amendment 2** (2026-12-17، Accepted توسط مالک): `not-found` و `precondition-failed` (هر دو در انتهای همین سند).
 **تاریخ:** 2026-12-04
 **تصمیم‌گیرنده:** مالک پروژه
 
@@ -142,7 +142,7 @@
 
 ## Amendment 2 (2026-12-17): دسته‌های `not-found` (404) و `precondition-failed` (412)
 
-**وضعیت:** Proposed
+**وضعیت:** Accepted (2026-12-17، مالک)
 **تصمیم‌گیرنده:** مالک پروژه
 **مرجع:** [spec 002](../../specs/002-order-queries-lifecycle/spec.md) (FR-002، FR-017، FR-019)، [plan 002](../../specs/002-order-queries-lifecycle/plan.md)
 **دامنه:** دو دسته خطای جدید. Minimal API، زنجیره `IExceptionHandler`، URNهای قبلی، `traceId` و معنای 409 تغییری نمی‌کنند.
@@ -193,7 +193,7 @@
 - Integration روی PostgreSQL: نسخه قدیمی روی سفارشی که در وضعیت هدف نیست → 412 بدون تغییر و بدون رویداد؛ `*`، فهرست و `W/` → 400؛ دو درخواست هم‌زمان با یک `If-Match` → یکی 200 و دیگری 409.
 
 ### اقدامات
-- [ ] پذیرش این Amendment توسط مالک پروژه (Proposed → Accepted)
+- [x] پذیرش این Amendment توسط مالک پروژه (Proposed → Accepted، 2026-12-17)
 - [x] به‌روزرسانی [problem-types.md](../../specs/001-place-order-api/contracts/problem-types.md) (با علامت Proposed)
 - [ ] دو ثابت در `ProblemTypes` و دو `IExceptionHandler`
 - [ ] افزودن `If-Match` به `ValidationExceptionHandler.HeaderFields`

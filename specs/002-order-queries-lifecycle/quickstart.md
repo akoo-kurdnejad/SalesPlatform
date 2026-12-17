@@ -26,7 +26,7 @@ dotnet test  SalesPlatform.slnx
 | شمارش در SQL | IntegrationTests | SQL ثبت‌شده `count(*)` دارد و اقلام بارگذاری نمی‌شوند |
 | SC-001 (بی‌اثر بودن) | IntegrationTests | 20 خواندن در همه وضعیت‌ها: نسخه، وضعیت و Outbox بدون تغییر |
 | SC-001 (وابستگی) | ArchitectureTests | Query Handlerها به `Order` وابسته نیستند؛ با Self-test |
-| Story 3 و 4، SC-002 | IntegrationTests | موفق: دقیقاً یک رویداد با دلیل درست. ناموفق: صفر رویداد و نسخه ثابت، برای هر شش دسته FR-014 |
+| Story 3 و 4، SC-002 | IntegrationTests | موفق: دقیقاً یک رویداد با دلیل درست. ناموفق: صفر رویداد و نسخه ثابت، برای هر هفت دسته FR-014، از جمله 413 |
 | FR-011 | Domain.Tests + IntegrationTests | تکرار: 200، همان نسخه، بدون رویداد دوم؛ دلیل رویداد همان دلیل اول |
 | FR-012 | ApplicationService.Tests + IntegrationTests | 500 قبول؛ 501 → 400؛ فقط فاصله → بدون دلیل؛ بدون بدنه → بدون دلیل |
 | FR-016 | IntegrationTests | وضعیت بدون State → 500 بدون جزئیات |
@@ -61,9 +61,19 @@ dotnet test  SalesPlatform.slnx
 
 ## 3. بررسی دستی (SC-006)
 
+WebApi در Development هنگام شروع Migrationها را اجرا می‌کند. پس این بخش **فقط** روی یک PostgreSQL موقت اجرا می‌شود، نه دیتابیس محلی.
+همه دستورها در **یک** Shell اجرا می‌شوند. رمز یک‌بارمصرف است و جایی ذخیره نمی‌شود؛ Container بدون Volume است و با توقف حذف می‌شود.
+
 ```powershell
+$pw = [guid]::NewGuid().ToString('N')
+docker run --rm -d --name ordering-quickstart -e POSTGRES_PASSWORD=$pw -e POSTGRES_DB=Ordering_DB -p 127.0.0.1:55432:5432 postgres:17-alpine
+foreach ($i in 1..30) { docker exec ordering-quickstart pg_isready -h localhost -U postgres; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 1 }
+
+$env:ConnectionStrings__OrderingDatabase = "Host=localhost;Port=55432;Database=Ordering_DB;Username=postgres;Password=$pw"
 dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi      # http://localhost:5278
 ```
+
+Environment variable بر user-secrets مقدم است. اگر `docker run` خطا داد یا `pg_isready` در 30 تلاش موفق نشد، ادامه نده.
 
 با [Ordering.WebApi.http](../../src/Services/Ordering/EndPoints/Ordering.WebApi/Ordering.WebApi.http)، که در پیاده‌سازی کامل می‌شود:
 
@@ -76,3 +86,10 @@ dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi      # http
 7. لغو دوباره با `If-Match: "2"` (قدیمی) → 200، `ETag: "3"` بدون تغییر.
 8. تأیید با `If-Match: "3"` → 422.
 9. فهرست مشتری → سفارش با `itemCount` درست.
+
+در پایان، `dotnet run` را با `Ctrl+C` متوقف کن و در همان Shell:
+
+```powershell
+docker stop ordering-quickstart
+Remove-Item Env:ConnectionStrings__OrderingDatabase
+```

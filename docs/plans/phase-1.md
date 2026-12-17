@@ -153,6 +153,7 @@
   - چون کد فقط OTLP می‌فرستد، تعویض Backend فقط تغییر Endpoint است، نه کد.
 - **فاز 6:** جداکردن Collector، Prometheus، Loki و Tempo به Containerهای مستقل با Retention، Dashboardهای سفارشی (RED metrics هر سرویس) و Alert — نزدیک به چیدمان Production.
 - Correlation: `traceId` استاندارد W3C؛ همان مقدار در ProblemDetails (T3). Log و Trace در Grafana با `traceId` به هم لینک می‌شوند.
+- سنجش استفاده از `IX_Orders_CustomerId_CreatedAt_Id` با داده واقعی (Spec 002، ریسک‌های [plan](../../specs/002-order-queries-lifecycle/plan.md#ریسکها)).
 
 **DoD:** یک درخواست ثبت سفارش در Grafana: Trace در Tempo با Span مربوط به EF، لاگ‌های همان `traceId` در Loki، و Metric درخواست‌ها در Prometheus.
 

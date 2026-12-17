@@ -8,8 +8,8 @@
 
 **ADRهای این Feature**:
 - [ADR-0006](../../docs/adr/0006-cqrs-command-query-handlers.md) (Accepted): Query مستقیم از دیتابیس به DTO، بدون Aggregate
-- [ADR-0011 Amendment 3](../../docs/adr/0011-order-lifecycle-state-pattern.md) (**Proposed**): تکرار گذار به وضعیت فعلی
-- [ADR-0017 Amendment 2](../../docs/adr/0017-api-error-contract-problem-details.md) (**Proposed**): `not-found` (404) و `precondition-failed` (412)
+- [ADR-0011 Amendment 3](../../docs/adr/0011-order-lifecycle-state-pattern.md) (Accepted، 2026-12-17): تکرار گذار به وضعیت فعلی
+- [ADR-0017 Amendment 2](../../docs/adr/0017-api-error-contract-problem-details.md) (Accepted، 2026-12-17): `not-found` (404) و `precondition-failed` (412)
 
 ## Summary
 
@@ -100,7 +100,7 @@
 | III | CQRS | ⚠️ | ✅ | `context.Orders.Select(...)` به نوع `Order` وابسته می‌ماند و SC-001 را رد می‌کرد. با ردیف خواندنی حل شد (R2). |
 | IV | DB جدا و Outbox | ✅ | ✅ | رویداد در همان `SaveChanges`. حالت بی‌اثر هیچ ردیفی نمی‌نویسد. |
 | V | Framework کوچک | ✅ | ⚠️ با توجیه | دو نوع عام: `AutofacQueryBus` و `ValidationQueryHandlerDecorator`. بدون نام BC و بدون Package. → [Complexity Tracking](#complexity-tracking) |
-| VI | ADR قبل از پیاده‌سازی | ✅ | ✅ برای Plan؛ **شرط پیاده‌سازی** | هر دو Amendment نوشته شده‌اند ولی **Proposed** هستند. تا مالک آن‌ها را Accepted نکند، `/speckit-implement` نباید شروع شود. |
+| VI | ADR قبل از پیاده‌سازی | ✅ | ✅ | هر دو Amendment نوشته شده‌اند و مالک آن‌ها را Accepted کرده است (2026-12-17). |
 | Q1 | هر رفتار با تست | ✅ | ✅ | نگاشت FR و SC به تست در [quickstart.md](quickstart.md). |
 | Q2 | رفتار DB روی Postgres واقعی | ✅ | ✅ | Index، ترتیب، شمارش، Mapping ردیف‌ها و هم‌زمانی در IntegrationTests. |
 | Q3 | Architecture tests | ✅ | ✅ | قاعده جدید SC-001 با Self-test. |
@@ -108,7 +108,7 @@
 | S2 | Secret | ✅ | ✅ | تغییری نیست. |
 | G | Git و زبان | ✅ | ✅ | بدون Commit؛ سندها فارسی، شناسه‌ها انگلیسی. |
 
-**نتیجه Gate: Pass.** تخلف توجیه‌نشده‌ای نیست. پیش‌شرط شروع پیاده‌سازی: Accepted شدن دو Amendment.
+**نتیجه Gate: Pass.** تخلف توجیه‌نشده‌ای نیست. پیش‌شرط شروع پیاده‌سازی برقرار است: هر دو Amendment در وضعیت Accepted هستند (2026-12-17).
 
 ### سازگاری تصمیم «بدون Idempotency-Key» با Spec و ADR-0013
 
@@ -131,11 +131,11 @@ specs/002-order-queries-lifecycle/
 ├── quickstart.md
 ├── contracts/orders.openapi.yaml   # چهار Endpoint
 ├── checklists/requirements.md
-└── tasks.md                        # /speckit-tasks؛ هنوز ساخته نشده
+└── tasks.md                        # /speckit-tasks
 
 specs/001-place-order-api/contracts/problem-types.md   # + دو دسته (تنها مرجع URNها)
-docs/adr/0011-...md                                    # + Amendment 3 (Proposed)
-docs/adr/0017-...md                                    # + Amendment 2 (Proposed)
+docs/adr/0011-...md                                    # + Amendment 3 (Accepted، 2026-12-17)
+docs/adr/0017-...md                                    # + Amendment 2 (Accepted، 2026-12-17)
 docs/adr/README.md                                     # ستون وضعیت
 ```
 
@@ -183,6 +183,7 @@ tests/                                             # نگاشت در quickstart.
 | `CREATE INDEX CONCURRENTLY` بیرون از تراکنش اجرا می‌شود | اگر نیمه‌کاره شکست بخورد، یک Index نامعتبر (`INVALID`) می‌ماند و اجرای دوباره Migration به نام تکراری می‌خورد | Migration جدا که فقط همین Index را دارد. راه بازیابی: حذف Index نامعتبر و اجرای دوباره. اجرای واقعی با `MigrateAsync` در تست‌های Integration دیده می‌شود |
 | Offset برای صفحه‌های دور کند است و ثبت سفارش بین دو درخواست صفحه‌ها را جابه‌جا می‌کند | تکرار یا جاافتادگی یک ردیف | محدودیت پذیرفته‌شده در Spec. Keyset وقتی حجم واقعاً زیاد شد. |
 | `count` و صفحه دو Query جدا هستند | `totalCount` ممکن است یک لحظه با صفحه نخواند | پذیرفته‌شده؛ تراکنش Snapshot برای این کار لازم نیست. |
+| تست فقط وجود و اعتبار Index را می‌سنجد، نه استفاده از آن را | اگر PostgreSQL از Index استفاده نکند، تست‌ها نشان نمی‌دهند | استفاده از Index با داده واقعی در T6 (Observability) سنجیده می‌شود. `EXPLAIN` با داده کم تست مفیدی نیست، چون Planner برای جدول کوچک معمولاً Sequential scan را انتخاب می‌کند. |
 | لغو و تأیید بدون احراز هویت | هر فراخواننده داخلی هر سفارشی را تغییر می‌دهد | ریسک پذیرفته‌شده تا فاز 5؛ `x-internal` و توضیح صریح (FR-020). |
 
 ## سؤال‌های باز
