@@ -85,20 +85,20 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### گروه 3: ردیف‌های خواندنی و ابزار تست (R2، [شرایط ردیف‌های خواندنی](plan.md#شرایط-ردیفهای-خواندنی))
 
-- [ ] T012 `T.DA/ReadRowModelTests.cs` را با `IDesignTimeModel` بنویس (الگوی `IdempotencyRecordModelTests`):
+- [x] T012 `T.DA/ReadRowModelTests.cs` را با `IDesignTimeModel` بنویس (الگوی `IdempotencyRecordModelTests`):
   - هر ستون `OrderReadRow` و `OrderItemReadRow` در جدول مدل نوشتن وجود دارد، با همان نوع ستون و همان Nullability؛ ستون‌های Owned type (`Shipping_*`، `Billing_*`، `TotalAmount`، `Currency`، `UnitPrice_*`) هم سنجیده می‌شوند
   - مجموعه ستون‌های هر ردیف همان فهرست data-model.md §6 است
   - ردیف‌ها به View نگاشت شده‌اند و `GetTableName()` آن‌ها `null` است
   - Self-test: همان مقایسه روی یک مدل کوچک تستی با نوع ستون متفاوت، ناهماهنگی را گزارش می‌کند
-- [ ] T013 [P] `DA/Queries/OrderReadRow.cs` و `DA/Queries/OrderItemReadRow.cs` را بساز: `internal sealed`، فقط نوع‌های ساده، `Status` از نوع `string`، Navigation فقط `OrderReadRow.Items`. ستون‌ها: `data-model.md` §6 `OrderReadRow` و `OrderItemReadRow`
-- [ ] T014 [P] `DA/Queries/Configuration/OrderReadRowConfiguration.cs` و `DA/Queries/Configuration/OrderItemReadRowConfiguration.cs` را بساز: `ToView` با Schema `Ordering`، کلید `Id`، رابطه با `OrderId`، و نام، نوع و طول **صریح** هر ستون برابر `DA/Configuration/OrderConfiguration.cs` و `DA/Configuration/OrderItemConfiguration.cs`. `ApplyConfigurationsFromAssembly` آن‌ها را پیدا می‌کند
-- [ ] T015 `dotnet ef migrations has-pending-model-changes` (مسیرها در CLAUDE.md) باید «بدون تغییر» بدهد. هر تغییر یعنی نگاشت `DA/Queries/Configuration/` اشتباه است؛ Migration نساز
-- [ ] T016 [P] `T.Int/OrdersApi/OrdersApi.cs` را بساز، کمک‌متدهای مشترک تست‌های HTTP این فیچر:
+- [x] T013 [P] `DA/Queries/OrderReadRow.cs` و `DA/Queries/OrderItemReadRow.cs` را بساز: `internal sealed`، فقط نوع‌های ساده، `Status` از نوع `string`، Navigation فقط `OrderReadRow.Items`. ستون‌ها: `data-model.md` §6 `OrderReadRow` و `OrderItemReadRow`
+- [x] T014 [P] `DA/Queries/Configuration/OrderReadRowConfiguration.cs` و `DA/Queries/Configuration/OrderItemReadRowConfiguration.cs` را بساز: `ToView` با Schema `Ordering`، کلید `Id`، رابطه با `OrderId`، و نام، نوع و طول **صریح** هر ستون برابر `DA/Configuration/OrderConfiguration.cs` و `DA/Configuration/OrderItemConfiguration.cs`. `ApplyConfigurationsFromAssembly` آن‌ها را پیدا می‌کند
+- [x] T015 `dotnet ef migrations has-pending-model-changes` (مسیرها در CLAUDE.md) باید «بدون تغییر» بدهد. هر تغییر یعنی نگاشت `DA/Queries/Configuration/` اشتباه است؛ Migration نساز
+- [x] T016 [P] `T.Int/OrdersApi/OrdersApi.cs` را بساز، کمک‌متدهای مشترک تست‌های HTTP این فیچر:
   - ساخت سفارش از Domain و ذخیره با `OrderingDbContext`، با `CustomerId`، `CreatedAt` و اقلام دلخواه
   - تعیین وضعیت با SQL خام (مثل `OrderConcurrencyTests`)
   - ارسال GET، لغو و تأیید، با بدنه و `If-Match` اختیاری (`TryAddWithoutValidation`، تا مقدار بدقالب هم فرستاده شود)
   - Snapshot از `Status`، `Version` و همه ردیف‌های Outbox در یک Scope تازه، برای مقایسه قبل و بعد
-- [ ] T017 [P] `T.Int/Infrastructure/CapturingCommandInterceptor.cs` را بساز: `DbCommandInterceptor` که متن دستورهای SQL را نگه می‌دارد، برای استفاده با `WithTestHooks`
+- [x] T017 [P] `T.Int/Infrastructure/CapturingCommandInterceptor.cs` را بساز: `DbCommandInterceptor` که متن دستورهای SQL را نگه می‌دارد، برای استفاده با `WithTestHooks`
 
 **Checkpoint گروه 3**: کل Solution سبز، Migration جدیدی نیست. پیشنهاد Commit: `feat(ordering): read rows for queries, checked against the write model`
 
