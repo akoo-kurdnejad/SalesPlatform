@@ -133,7 +133,7 @@
 - `POST /api/orders/{id}/cancel` و `/confirm`: Confirm در عمل کار Saga است؛ اینجا فقط برای تست State pattern از بیرون و به‌عنوان Endpoint داخلی/ادمین.
 - اختیاری: `ETag` از `Version` و `If-Match` روی Cancel.
 
-**DoD:** ثبت → خواندن → لغو با `.http`؛ لغو سفارش لغوشده → 422.
+**DoD:** ثبت → خواندن → لغو با `.http`؛ لغو سفارش لغوشده → موفقیت بی‌اثر (2xx، بدون رویداد دوم).
 
 ---
 

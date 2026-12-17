@@ -24,8 +24,8 @@
 
 - **خواندن:** Query Handlerها در DataAccess، مستقیم با `OrderingDbContext`، با `AsNoTracking` و `Select` به DTO. منبع آن‌ها
   ردیف‌های خواندنی است، نه `DbSet<Order>` ([R2](research.md#r2-منبع-query-ردیف-خواندنی-نه-dbsetorder)).
-- **نوشتن:** Handler سفارش را از Repository می‌گیرد، نسخه اعلام‌شده را بررسی می‌کند، رفتار Aggregate را صدا می‌زند و Commit می‌کند.
-- **تکرار:** لغو یا تأیید دوباره، موفقیت بی‌اثر است. `Idempotency-Key` لازم نیست.
+- **نوشتن:** Handler سفارش را از Repository می‌گیرد، اگر در وضعیت هدف نیست نسخه اعلام‌شده را بررسی می‌کند، رفتار Aggregate را صدا می‌زند و Commit می‌کند.
+- **تکرار:** لغو یا تأیید دوباره، موفقیت بی‌اثر است، حتی با `If-Match` قدیمی. `Idempotency-Key` لازم نیست.
 
 جزئیات: [research.md](research.md)، [data-model.md](data-model.md)، [contracts/](contracts/)، [quickstart.md](quickstart.md).
 
@@ -61,7 +61,7 @@
 | سؤال | آیا سفارش از زمانی که **فراخواننده آن را دید** عوض شده؟ | آیا سفارش از زمانی که **همین درخواست آن را بارگذاری کرد** عوض شده؟ |
 | چه کسی می‌سنجد | Handler، قبل از هر تغییر | PostgreSQL، در `UPDATE ... WHERE "Version" = @original` |
 | با چه چیزی | `ExpectedVersion` (از `If-Match`) با `order.Version` | Concurrency token در EF |
-| کِی فعال است | فقط وقتی فراخواننده `If-Match` بفرستد | همیشه |
+| کِی فعال است | فقط وقتی فراخواننده `If-Match` بفرستد و سفارش هنوز در وضعیت هدف نباشد | هر بار که چیزی ذخیره می‌شود |
 | Exception | `OrderVersionMismatchException` (جدید) | `DbUpdateConcurrencyException` (موجود) |
 | بازه پوشش | از خواندن فراخواننده تا بارگذاری در Handler؛ ثانیه یا ساعت | از بارگذاری در Handler تا Commit؛ میلی‌ثانیه |
 
@@ -77,13 +77,15 @@
 | 1 | اندازه بدنه (فقط لغو) | 413 |
 | 2 | بدنه خوانا، قالب شناسه و `If-Match`، طول دلیل | 400 |
 | 3 | سفارش وجود دارد | 404 |
-| 4 | `ExpectedVersion` برابر `order.Version` | 412 |
-| 5 | رفتار State: انجام، بی‌اثر، یا رد | 200، 422، یا 500 برای وضعیت بدون State |
-| 6 | Commit | 409 اگر نسخه در این فاصله عوض شده باشد |
+| 4 | سفارش از قبل در وضعیت هدف است؟ | 200 بی‌اثر؛ `ExpectedVersion` نادیده گرفته می‌شود |
+| 5 | `ExpectedVersion` با `order.Version` نمی‌خواند | 412 |
+| 6 | انتقال از وضعیت فعلی مجاز نیست | 422، یا 500 برای وضعیت بدون State |
+| 7 | Commit | 200، یا 409 اگر نسخه در این فاصله عوض شده باشد |
 
-پیامد این ترتیب برای تکرار: اگر فراخواننده با `If-Match: "1"` لغو کند، پاسخ را از دست بدهد و **همان** درخواست را دوباره بفرستد،
-نسخه حالا 2 است و پاسخ **412** است، نه 200 بی‌اثر. بدون `If-Match` همان تکرار 200 می‌گیرد. در قرارداد مستند شده است
-(سؤال باز 1).
+- **چرا 4 قبل از 5 است:** لغو موفق خودش نسخه را زیاد می‌کند. اگر پاسخ گم شود و فراخواننده **همان** درخواست را با `If-Match: "1"`
+  تکرار کند، نتیجه‌ای که می‌خواست حاصل شده است و 200 بی‌اثر می‌گیرد. RFC 9110 بخش 13.1.1 این را مجاز می‌داند. `ETag` پاسخ نسخه فعلی را نشان می‌دهد.
+- **نسخه قدیمی و انتقال نامجاز با هم:** 412، چون 5 قبل از 6 است.
+- **قالب نادرست `If-Match`:** همیشه 400، حتی اگر سفارش در وضعیت هدف باشد، چون قبل از بارگذاری سفارش بررسی می‌شود.
 
 ## Constitution Check
 
@@ -157,8 +159,9 @@ src/Services/Ordering/
 ├── Infrastructure/Ordering.DataAccess/
 │   ├── Configuration/OrderConfiguration.cs        # Index ترکیبی
 │   ├── IoC/OrderingPersistenceModule.cs           # Scan کردن Query Handlerها
-│   ├── Queries/                                   # جدید: دو Handler، OrderReadRow، OrderItemReadRow و Configuration
-│   └── Migrations/                                # بعداً با /add-migration AddOrdersCustomerListIndex
+│   ├── Queries/                                   # جدید: دو Handler، OrderReadRow، OrderItemReadRow
+│   │   └── Configuration/                         # نگاشت ردیف‌های خواندنی، جدا از مدل نوشتن
+│   └── Migrations/                                # بعداً با /add-migration AddOrdersCustomerListIndex (فقط Index، CONCURRENTLY)
 └── EndPoints/Ordering.WebApi/
     ├── Endpoints/Orders/                          # چهار Endpoint، Request و Responseها
     ├── ErrorHandling/                             # دو URN، دو IExceptionHandler، If-Match در HeaderFields
@@ -176,21 +179,20 @@ tests/                                             # نگاشت در quickstart.
 
 | ریسک | اثر | کاهش |
 |---|---|---|
-| ردیف‌های خواندنی نام ستون‌ها را دوباره تعریف می‌کنند | تغییر نام ستون در مدل نوشتن، خواندن را می‌شکند | تست مدل: هر ستون ردیف در جدول مدل نوشتن وجود دارد. تست Integration: همه فیلدها با مقدار واقعی خوانده می‌شوند. |
-| `CREATE INDEX` معمولی روی جدول پُر، نوشتن را قفل می‌کند | توقف ثبت سفارش هنگام Migration | امروز داده تولیدی وجود ندارد. در `/add-migration` دوباره بررسی می‌شود. |
+| ردیف‌های خواندنی نام و نوع ستون‌ها را دوباره تعریف می‌کنند | تغییر ستون در مدل نوشتن، خواندن را می‌شکند | تست ناهماهنگی دو لایه ([شرایط ردیف‌های خواندنی](#شرایط-ردیفهای-خواندنی)) |
+| `CREATE INDEX CONCURRENTLY` بیرون از تراکنش اجرا می‌شود | اگر نیمه‌کاره شکست بخورد، یک Index نامعتبر (`INVALID`) می‌ماند و اجرای دوباره Migration به نام تکراری می‌خورد | Migration جدا که فقط همین Index را دارد. راه بازیابی: حذف Index نامعتبر و اجرای دوباره. اجرای واقعی با `MigrateAsync` در تست‌های Integration دیده می‌شود |
 | Offset برای صفحه‌های دور کند است و ثبت سفارش بین دو درخواست صفحه‌ها را جابه‌جا می‌کند | تکرار یا جاافتادگی یک ردیف | محدودیت پذیرفته‌شده در Spec. Keyset وقتی حجم واقعاً زیاد شد. |
 | `count` و صفحه دو Query جدا هستند | `totalCount` ممکن است یک لحظه با صفحه نخواند | پذیرفته‌شده؛ تراکنش Snapshot برای این کار لازم نیست. |
 | لغو و تأیید بدون احراز هویت | هر فراخواننده داخلی هر سفارشی را تغییر می‌دهد | ریسک پذیرفته‌شده تا فاز 5؛ `x-internal` و توضیح صریح (FR-020). |
 
 ## سؤال‌های باز
 
-هیچ‌کدام مانع `/speckit-tasks` نیست. هر کدام پیش‌فرضی دارد که Plan روی آن بنا شده است.
+1. **`sku`** در فهرست فیلدهای FR-001 نیست، پس در پاسخ جزئیات نیامده است، با این‌که ذخیره می‌شود. مانع `/speckit-tasks` نیست.
 
-1. **تکرار همان درخواست با `If-Match` قدیمی** 412 می‌گیرد، طبق تصمیم «مقایسه نسخه قبل از هر چیز». RFC 9110 (بخش 13.1.1) اجازه
-   می‌دهد در این حالت پاسخ موفق داده شود اگر تغییر قبلاً اعمال شده باشد. پیش‌فرض Plan: 412.
-2. **`If-Match: *`، فهرست چند برچسب و برچسب ضعیف** (`W/"1"`) همگی 400 می‌گیرند، چون تنها قالب پذیرفته‌شده `"<version>"` است.
-   این از RFC محدودتر است.
-3. **`sku`** در فهرست فیلدهای FR-001 نیست، پس در پاسخ جزئیات نیامده است، با این‌که ذخیره می‌شود.
+### بسته‌شده (مالک، 2026-12-17)
+
+- **تکرار با `If-Match` قدیمی:** اگر سفارش در وضعیت هدف است، 2xx بی‌اثر و بدون رویداد. ثبت در ADR-0011 Amendment 3 بند 7 و [R5](research.md#r5-پیششرط-در-handler-و-exception-آن).
+- **`If-Match: *`، فهرست چند برچسب و برچسب ضعیف:** 400، عمداً سخت‌تر از RFC 9110. ثبت در ADR-0017 Amendment 2 بند 5.
 
 ## Complexity Tracking
 
@@ -198,3 +200,18 @@ tests/                                             # نگاشت در quickstart.
 |---|---|---|
 | ردیف‌های خواندنی `OrderReadRow` و `OrderItemReadRow` در DataAccess | تنها راهی که هم `Select` مستقیم روی DbContext را نگه می‌دارد و هم وابستگی Handler به `Order` را واقعاً حذف می‌کند (SC-001) | `context.Orders.Select(...)`: Aggregate ساخته نمی‌شود، ولی نوع `Order` در امضای `DbSet` و عبارت Lambda هست و آزمون معماری را رد می‌کند. تضعیف آزمون، Constitution را نقض می‌کرد. |
 | `ValidationQueryHandlerDecorator` در Framework | FR-018 برای Query هم خطای 400 به ازای هر فیلد می‌خواهد و Constitution III می‌گوید Cross-cutting فقط با Decorator | اعتبارسنجی در Endpoint یا Handler: Queryهای بعدی آن را فراموش می‌کنند و قاعده در دو جا پخش می‌شود. |
+
+### شرایط ردیف‌های خواندنی
+
+ردیف‌های خواندنی با این شرایط پذیرفته شده‌اند (مالک، 2026-12-17):
+
+1. **پوشه جدا برای Configurationها:** `DataAccess/Queries/Configuration/`، جدا از `DataAccess/Configuration/` که مال مدل نوشتن است.
+   `ApplyConfigurationsFromAssembly` هر دو را پیدا می‌کند.
+2. **تست ناهماهنگی دو لایه:**
+   - **Metadata** (Ordering.DataAccess.Tests، بدون دیتابیس): با `IDesignTimeModel`، هر ستون ردیف با ستون هم‌نام در جدول مدل نوشتن مقایسه می‌شود:
+     وجود، نوع ستون و Nullability. ستون‌های **Owned Type** هم سنجیده می‌شوند: `Shipping_*`، `Billing_*`، `TotalAmount`، `Currency` و `UnitPrice_*`.
+     پس Configuration ردیف باید نوع و طول ستون را صریح بنویسد؛ در آزمایش، بدون آن `Status` در ردیف `text` و در جدول `varchar(32)` بود.
+   - **Integration** (PostgreSQL واقعی): سفارشی با مقدار متفاوت در هر فیلد از مسیر نوشتن ذخیره و از مسیر خواندن خوانده می‌شود. جابه‌جایی دو ستون هم‌نوع،
+     مثل دو آدرس، فقط اینجا پیدا می‌شود.
+3. **Index در Migration جدا:** `AddOrdersCustomerListIndex` فقط این Index را دارد، با `CREATE INDEX CONCURRENTLY` و `suppressTransaction: true`.
+   در مدل با `IsCreatedConcurrently()` اعلام می‌شود. در آزمایش، Npgsql 10 همین دستور را با تراکنش غیرفعال ساخت؛ اجرای واقعی آن هنوز آزموده نشده است.

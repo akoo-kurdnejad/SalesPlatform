@@ -30,13 +30,17 @@ dotnet test  SalesPlatform.slnx
 | FR-011 | Domain.Tests + IntegrationTests | تکرار: 200، همان نسخه، بدون رویداد دوم؛ دلیل رویداد همان دلیل اول |
 | FR-012 | ApplicationService.Tests + IntegrationTests | 500 قبول؛ 501 → 400؛ فقط فاصله → بدون دلیل؛ بدون بدنه → بدون دلیل |
 | FR-016 | IntegrationTests | وضعیت بدون State → 500 بدون جزئیات |
-| FR-017 | IntegrationTests | نسخه درست → 200؛ قدیمی → 412 بدون اثر؛ بدون هدر → عادی؛ `W/"1"`، `*`، `1`، `"abc"` و فهرست → 400 زیر `If-Match` |
+| FR-017 | IntegrationTests | نسخه درست → 200؛ بدون هدر → عادی؛ `W/"1"`، `*`، `1`، `"abc"` و فهرست → 400 زیر `If-Match`، حتی وقتی سفارش در وضعیت هدف است |
+| **وضعیت هدف با ETag کهنه** | IntegrationTests | سفارش لغوشده (نسخه 2)، لغو با `If-Match: "1"` → 200، `ETag: "2"`، بدون رویداد دوم. همین برای تأیید |
+| **Version ناهماهنگ** | IntegrationTests | سفارش تأییدشده (نسخه 2)، لغو با `If-Match: "1"` → 412؛ وضعیت و نسخه ثابت، بدون رویداد |
+| **انتقال نامجاز با ETag درست** | IntegrationTests | سفارش لغوشده (نسخه 2)، تأیید با `If-Match: "2"` → 422 `business-rule`، بدون رویداد |
 | **412 در برابر 409** | IntegrationTests | دو درخواست هم‌زمان که هر دو `If-Match: "1"` دارند: یکی 200 و دیگری **409**، نه 412 |
 | Story 5، SC-003 | IntegrationTests | 10 تکرار با `BlockingCommitInterceptor` و `LockWaits`: یکی 200، یکی 409، یک رویداد متناظر |
 | SC-004 | WebApi.Tests + IntegrationTests | هر دسته: `type`، `title`، `status` و `traceId`، بدون جزئیات داخلی |
 | Container | WebApi.Tests (CompositionRoot) | `IQueryBus` و دو Handler از Container ساخته می‌شوند؛ Decorator اعتبارسنجی دقیقاً یک بار؛ ترتیب Exception handlerها |
 | Framework | Framework.Application.Tests | `AutofacQueryBus` و Decorator با Fake |
-| ردیف‌های خواندنی | DataAccess.Tests | هر ستون ردیف در جدول مدل نوشتن هست؛ ردیف‌ها به هیچ جدولی Map نشده‌اند |
+| ردیف‌های خواندنی، لایه Metadata | DataAccess.Tests | با `IDesignTimeModel`: هر ستون ردیف، از جمله ستون‌های Owned Type، در جدول مدل نوشتن با همان نوع و Nullability هست؛ ردیف‌ها به هیچ جدولی Map نشده‌اند |
+| ردیف‌های خواندنی، لایه Integration | IntegrationTests | سفارشی با مقدار متفاوت در هر فیلد: هر فیلد از ستون درست خوانده می‌شود |
 | FR-020 | WebApi.Tests | `x-internal`، توضیح، و هدرهای `ETag` و `If-Match` در OpenAPI |
 
 ### تست‌های موجود که عوض می‌شوند
@@ -51,7 +55,8 @@ dotnet test  SalesPlatform.slnx
 
 ## 2. Migration
 
-با `/add-migration AddOrdersCustomerListIndex`. انتظار: SQL فقط یک `CREATE INDEX` روی `Ordering.Orders` دارد.
+با `/add-migration AddOrdersCustomerListIndex`. انتظار: یک Migration جدا که SQL آن فقط یک
+`CREATE INDEX CONCURRENTLY` روی `Ordering.Orders` دارد و بیرون از تراکنش اجرا می‌شود (`suppressTransaction: true`).
 هر `CREATE TABLE` یا `CREATE VIEW` یعنی نگاشت ردیف‌های خواندنی اشتباه است.
 
 ## 3. بررسی دستی (SC-006)
@@ -68,5 +73,6 @@ dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi      # http
 4. لغو با `If-Match: "1"` → 412.
 5. لغو با `If-Match: "2"` و دلیل → 200، `Cancelled`، `ETag: "3"`.
 6. لغو دوباره بدون `If-Match` → 200، `ETag: "3"` بدون تغییر.
-7. تأیید سفارش لغوشده → 422.
-8. فهرست مشتری → سفارش با `itemCount` درست.
+7. لغو دوباره با `If-Match: "2"` (قدیمی) → 200، `ETag: "3"` بدون تغییر.
+8. تأیید با `If-Match: "3"` → 422.
+9. فهرست مشتری → سفارش با `itemCount` درست.

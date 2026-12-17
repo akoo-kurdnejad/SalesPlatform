@@ -26,7 +26,7 @@
 | `urn:salesplatform:problem:payload-too-large` | 413 | — (ADR-0017 Amendment 1) | بدنه بزرگ‌تر از 256 KB؛ بدون `detail` و `errors` |
 | `urn:salesplatform:problem:concurrency-conflict` | 409 | — (خارج از دسته‌های Spec) | `DbUpdateConcurrencyException`؛ در ثبت سفارش رخ نمی‌دهد، برای Endpointهای تغییر وضعیت (T5) |
 | `urn:salesplatform:problem:not-found` | 404 | یافت نشد ([spec 002](../../002-order-queries-lifecycle/spec.md)) | `OrderNotFoundException`: سفارشی با این شناسه نیست؛ بدون `detail`. **Proposed** (ADR-0017 Amendment 2) |
-| `urn:salesplatform:problem:precondition-failed` | 412 | پیش‌شرط برقرار نیست (spec 002) | `OrderVersionMismatchException`: سفارش از نسخه `If-Match` تغییر کرده؛ بدون اثر و بدون `detail`. **Proposed** (ADR-0017 Amendment 2) |
+| `urn:salesplatform:problem:precondition-failed` | 412 | پیش‌شرط برقرار نیست (spec 002) | `OrderVersionMismatchException`: سفارش از نسخه `If-Match` تغییر کرده و هنوز در وضعیت هدف نیست؛ بدون اثر و بدون `detail`. **Proposed** (ADR-0017 Amendment 2) |
 | `urn:salesplatform:problem:internal-error` | 500 | خطای غیرمنتظره | هر خطای دیگر، از جمله `UnsupportedOrderStatusException`؛ بدون `detail`، Stack trace یا نام کلاس و جدول |
 
 ### نام فیلدها در `errors`
@@ -41,7 +41,7 @@
 | دسته | یعنی | کار فراخواننده |
 |---|---|---|
 | `concurrency-conflict` (409) | در همین لحظه درخواست دیگری سفارش را تغییر داد | دوباره بخوان و اگر هنوز لازم است تکرار کن |
-| `precondition-failed` (412) | سفارش از نسخه‌ای که در `If-Match` فرستادی عوض شده | دوباره بخوان و تصمیم بگیر |
+| `precondition-failed` (412) | سفارش از نسخه‌ای که در `If-Match` فرستادی عوض شده و در وضعیتی که خواستی نیست | دوباره بخوان و تصمیم بگیر |
 | `business-rule` (422) | درخواست یا وضعیت فعلی سفارش با قواعد کسب‌وکار نمی‌خواند | همان درخواست را تکرار نکن |
 
 ## نمونه‌ها

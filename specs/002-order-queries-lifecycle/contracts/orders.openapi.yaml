@@ -126,7 +126,8 @@ components:
       required: false
       description: >-
         اختیاری: ETag نسخه‌ای که فراخواننده دیده است. فقط یک برچسب قوی؛ برچسب ضعیف (W/)، ستاره و فهرست 400 می‌گیرند.
-        تکرار همان درخواست بعد از موفقیت، با همان مقدار قدیمی، 412 می‌گیرد چون نسخه جلو رفته است.
+        اگر سفارش از قبل در وضعیت هدف باشد، مقدار آن نادیده گرفته می‌شود و پاسخ 200 بی‌اثر است؛ پس تکرار همان درخواست امن است.
+        قالب نادرست در هر حال 400 می‌گیرد.
       schema: { type: string, pattern: '^"[1-9][0-9]{0,18}"$', example: '"1"' }
   headers:
     ETag:
@@ -135,7 +136,9 @@ components:
       schema: { type: string, pattern: '^"[1-9][0-9]{0,18}"$', example: '"1"' }
   responses:
     LifecycleResult:
-      description: انجام شد، یا سفارش از قبل در همین وضعیت بود (بی‌اثر).
+      description: >-
+        انجام شد، یا سفارش از قبل در همین وضعیت بود: بی‌اثر، بدون رویداد دوم، حتی با If-Match قدیمی.
+        ETag همیشه نسخه فعلی است.
       headers:
         ETag: { $ref: '#/components/headers/ETag' }
       content:
@@ -159,7 +162,9 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     PreconditionFailed:
-      description: سفارش از نسخه If-Match تغییر کرده است (urn:salesplatform:problem:precondition-failed). هیچ اثری ندارد.
+      description: >-
+        سفارش از نسخه If-Match تغییر کرده و در وضعیت هدف نیست (urn:salesplatform:problem:precondition-failed). هیچ اثری ندارد.
+        قبل از مجاز بودن انتقال بررسی می‌شود.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

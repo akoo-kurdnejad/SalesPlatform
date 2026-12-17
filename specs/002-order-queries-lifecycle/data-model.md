@@ -53,9 +53,10 @@
 
 مراحل هر دو Handler:
 1. بارگذاری با `IOrderRepository.GetByIdAsync`؛ نبود → `OrderNotFoundException`.
-2. `ExpectedVersion` آمده و با `order.Version` برابر نیست → `OrderVersionMismatchException`.
-3. `order.Cancel(reason)` یا `order.Confirm()`. دلیل خالی `null` می‌شود.
-4. `IUnitOfWork.CommitAsync`.
+2. سفارش در وضعیت هدف **نیست**، `ExpectedVersion` آمده و با `order.Version` برابر نیست → `OrderVersionMismatchException`.
+   در وضعیت هدف، `ExpectedVersion` نادیده گرفته می‌شود.
+3. `order.Cancel(reason)` یا `order.Confirm()`: در وضعیت هدف بی‌اثر؛ انتقال نامجاز → `DomainException`. دلیل خالی `null` می‌شود.
+4. `IUnitOfWork.CommitAsync`. در حالت بی‌اثر چیزی برای ذخیره نیست و نسخه ثابت می‌ماند.
 
 ## 4. گذار وضعیت‌ها (Domain)
 
@@ -83,6 +84,7 @@
 | `OrderReadRow` | `ToView("Orders", "Ordering")` | `Id`، `CustomerId`، `Status`، `CreatedAt`، `TotalAmount`، `Currency`، `Version`، ده ستون آدرس |
 | `OrderItemReadRow` | `ToView("OrderItems", "Ordering")` | `Id`، `OrderId`، `ProductId`، `ProductVariantId`، `ProductName`، `Quantity`، `UnitPrice_Amount`، `UnitPrice_Currency` |
 
+- Configurationها در پوشه جدا: `Queries/Configuration/`. نوع و طول هر ستون صریح و برابر با مدل نوشتن است ([شرایط](plan.md#شرایط-ردیفهای-خواندنی)).
 - رابطه یک‌به‌چند با `OrderId`. فقط نوع‌های ساده؛ هیچ نوعی از Domain.
 - فقط با `AsNoTracking` خوانده می‌شوند. View واقعی در دیتابیس ساخته نمی‌شود.
 
@@ -92,4 +94,4 @@
 |---|---|---|
 | `IX_Orders_CustomerId_CreatedAt_Id` | `Ordering.Orders` | `CustomerId`، `CreatedAt DESC`، `Id DESC` |
 
-Migration در این مرحله ساخته نشده است: `/add-migration AddOrdersCustomerListIndex`.
+Migration جدا، فقط برای این Index، با `CREATE INDEX CONCURRENTLY` و `suppressTransaction: true`. در این مرحله ساخته نشده است: `/add-migration AddOrdersCustomerListIndex`.

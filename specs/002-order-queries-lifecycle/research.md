@@ -33,6 +33,7 @@ Migration تولید و خوانده شدند، ولی روی دیتابیس ا�
   - `Status` در ردیف `string` است، پس هر وضعیت ذخیره‌شده خوانده می‌شود (FR-008)، حتی اگر کد هنوز آن را نشناسد.
   - EF نمی‌تواند به اعضای Property دارای Value converter در Query دسترسی دهد
     ([محدودیت‌ها](https://learn.microsoft.com/ef/core/modeling/value-conversions#limitations)). ردیف با `Guid` ساده این مشکل را ندارد.
+- **شرایط پذیرش** (پوشه جدا، تست ناهماهنگی دو لایه): [plan.md](plan.md#شرایط-ردیفهای-خواندنی).
 - **Alternatives considered**:
   - `context.Orders.Select(...)`: SQL درستی می‌سازد و Aggregate را نمی‌سازد، ولی SC-001 را رد می‌کند.
   - Map کردن دو نوع به یک جدول با `ToTable`: EF برای اشتراک جدول، رابطه بین دو نوع می‌خواهد و مدل نوشتن را درگیر می‌کند.
@@ -65,15 +66,22 @@ Migration تولید و خوانده شدند، ولی روی دیتابیس ا�
     هم می‌پذیرد، پس همان بررسی‌ها باز لازم بود. یک الگوی ثابت ساده‌تر است.
   - هش بدنه: بدون خواندن کامل سفارش قابل مقایسه در Handler نیست.
   - `If-Match` اجباری (428): با Clarification در تعارض است.
-  - 412 برای برچسب ضعیف: طبق RFC درست‌تر است، ولی مالک قالب را محدود کرده است.
+  - پذیرفتن `*`، فهرست و برچسب ضعیف طبق RFC 9110: عمداً رد شد (مالک). کلاینت‌ها داخلی‌اند، فقط ETag قوی صادر می‌شود، و استفاده نادرست باید با خطای واضح شکست بخورد (ADR-0017 Amendment 2 بند 5).
 
 ## R5. پیش‌شرط در Handler و Exception آن
 
-- **Decision** (مالک): `ExpectedVersion` اختیاری (`long?`) در هر دو Command. Handler بعد از بارگذاری و قبل از صدا زدن رفتار، آن را با
-  `order.Version` مقایسه می‌کند. نابرابر → `OrderVersionMismatchException` → 412. Concurrency token بدون تغییر می‌ماند (409).
+- **Decision** (مالک): `ExpectedVersion` اختیاری (`long?`) در هر دو Command. Handler بعد از بارگذاری به این ترتیب بررسی می‌کند:
+  1. سفارش در وضعیت هدف است → موفقیت بی‌اثر، بدون رویداد. `ExpectedVersion` نادیده گرفته می‌شود.
+  2. `ExpectedVersion` با `order.Version` نمی‌خواند → `OrderVersionMismatchException` → 412.
+  3. انتقال مجاز نیست → `DomainException` → 422.
+
+  Concurrency token بدون تغییر می‌ماند (409).
   تفاوت کامل در [plan.md](plan.md#پیششرط-412-در-برابر-تعارض-همزمانی-409).
-- **Rationale**: بررسی قبل از تغییر یعنی در 412 هیچ رویدادی ساخته نمی‌شود. Application نوعی از HTTP نمی‌شناسد.
+- **Rationale**:
+  - بررسی قبل از تغییر یعنی در 412 هیچ رویدادی ساخته نمی‌شود. Application نوعی از HTTP نمی‌شناسد.
+  - لغو موفق نسخه را زیاد می‌کند، پس تکرار همان درخواست همیشه نسخه قدیمی دارد. RFC 9110 بخش 13.1.1 پاسخ 2xx را وقتی تغییر قبلاً اعمال شده مجاز می‌داند.
 - **Alternatives considered**:
+  - 412 همیشه، با مقایسه نسخه قبل از هر چیز: فراخواننده‌ای که پاسخ را از دست داده، برای نتیجه‌ای که حاصل شده خطا می‌گرفت. رد شد (مالک، 2026-12-17).
   - گذاشتن `ExpectedVersion` در `OriginalValue` نسخه تا EF بسنجد: هر دو حالت 409 می‌شوند، و حالت بی‌اثر چون `UPDATE` ندارد اصلاً سنجیده نمی‌شود.
   - بررسی داخل Aggregate: نسخه مفهوم ذخیره‌سازی است، نه قاعده کسب‌وکار.
 
@@ -92,9 +100,9 @@ Migration تولید و خوانده شدند، ولی روی دیتابیس ا�
 
 - **Decision** (مالک): `page` از 1، پیش‌فرض 20، سقف 100، Offset. ترتیب `CreatedAt DESC, Id DESC`. Index ترکیبی
   `(CustomerId, CreatedAt DESC, Id DESC)` با `HasIndex(...).IsDescending(false, true, true)`.
-  - SQL تولیدشده در آزمایش:
-    `CREATE INDEX "IX_Orders_CustomerId_CreatedAt_Id" ON "Ordering"."Orders" ("CustomerId", "CreatedAt" DESC, "Id" DESC);`
-  - Migration بعداً با `/add-migration AddOrdersCustomerListIndex` ساخته می‌شود.
+  - با `IsCreatedConcurrently()`؛ SQL تولیدشده در آزمایش، بیرون از تراکنش (`suppressTransaction`):
+    `CREATE INDEX CONCURRENTLY "IX_Orders_CustomerId_CreatedAt_Id" ON "Ordering"."Orders" ("CustomerId", "CreatedAt" DESC, "Id" DESC);`
+  - Migration **جدا** و فقط برای این Index، بعداً با `/add-migration AddOrdersCustomerListIndex` ساخته می‌شود.
   - اول `count` اجرا می‌شود. Offset با `long` حساب می‌شود؛ اگر از `totalCount` بزرگ‌تر یا با آن برابر بود، Query دوم اجرا نمی‌شود و فهرست خالی برمی‌گردد.
 - **Rationale**:
   - ترتیب باید کاملاً یکتا باشد، وگرنه ردیف‌ها بین صفحه‌ها تکرار یا حذف می‌شوند
@@ -103,6 +111,7 @@ Migration تولید و خوانده شدند، ولی روی دیتابیس ا�
   - با `int`، مقدار `page=2147483647` سرریز می‌کرد، Offset منفی می‌شد و خطای ورودی به 500 تبدیل می‌شد.
 - **Alternatives considered**:
   - Keyset: در صفحه‌های دور سریع‌تر، ولی پرش به شماره صفحه (خواسته Spec) را ندارد.
+  - `CREATE INDEX` معمولی: تا پایان ساخت، ثبت سفارش را قفل می‌کند.
   - Index فقط روی `CustomerId`: مرتب‌سازی همه سفارش‌های مشتری در هر درخواست.
   - شمارش با `COUNT(*) OVER()`: در صفحه بعد از آخرین، ردیفی نیست و تعداد کل گم می‌شود.
 
