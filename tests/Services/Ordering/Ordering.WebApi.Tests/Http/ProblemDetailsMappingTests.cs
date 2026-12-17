@@ -16,6 +16,8 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
     private const string BusinessRuleType = "urn:salesplatform:problem:business-rule";
     private const string KeyReusedType = "urn:salesplatform:problem:idempotency-key-reused";
     private const string ConcurrencyType = "urn:salesplatform:problem:concurrency-conflict";
+    private const string NotFoundType = "urn:salesplatform:problem:not-found";
+    private const string PreconditionFailedType = "urn:salesplatform:problem:precondition-failed";
     private const string InternalErrorType = "urn:salesplatform:problem:internal-error";
     private const string PayloadTooLargeType = "urn:salesplatform:problem:payload-too-large";
 
@@ -113,6 +115,23 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
     {
         using var response = await _client.SendAsync(PlaceOrderRequests.Post("concurrency"));
         using var _ = await AssertProblemAsync(response, HttpStatusCode.Conflict, ConcurrencyType);
+    }
+
+    [Theory]
+    [InlineData("not-found", HttpStatusCode.NotFound, NotFoundType)]
+    [InlineData("version-mismatch", HttpStatusCode.PreconditionFailed, PreconditionFailedType)]
+    public async Task Missing_order_and_version_mismatch_have_their_own_type_and_reveal_no_order_data(
+        string key, HttpStatusCode status, string type)
+    {
+        using var response = await _client.SendAsync(PlaceOrderRequests.Post(key));
+        using var problem = await AssertProblemAsync(response, status, type);
+
+        Assert.False(problem.RootElement.TryGetProperty("detail", out _));
+        Assert.False(problem.RootElement.TryGetProperty("errors", out _));
+        var raw = problem.RootElement.GetRawText();
+        Assert.DoesNotContain(ApiTestFactory.FailedOrderId.ToString(), raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain($"{ApiTestFactory.ExpectedVersion}", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain($"{ApiTestFactory.ActualVersion}", raw, StringComparison.Ordinal);
     }
 
     [Theory]

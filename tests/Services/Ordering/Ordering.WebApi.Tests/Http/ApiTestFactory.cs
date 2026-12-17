@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Ordering.ApplicationService.Exceptions;
 using Ordering.Domain.Models.Orders.Enums;
 using Ordering.Domain.Models.Orders.Exception;
 using OrderingDomainException = Ordering.Domain.Models.Orders.Exception.DomainException;
@@ -25,6 +26,11 @@ namespace Ordering.WebApi.Tests.Http;
 public sealed class ApiTestFactory : WebApplicationFactory<Program>
 {
     public static readonly Guid PlacedOrderId = Guid.Parse("3f1c2b9e-6a1d-4c39-9f1e-2d7a5b8c0e11");
+
+    /// <summary>Values carried by the not-found and version-mismatch exceptions, to prove that they never reach a response.</summary>
+    public static readonly Guid FailedOrderId = Guid.Parse("a4d0e7c3-58b1-4f6e-8c27-91f3b6d20e5a");
+    public const long ExpectedVersion = 734_159_026_481;
+    public const long ActualVersion = 918_203_746_550;
 
     public CapturingLoggerProvider Logs { get; } = new();
 
@@ -61,6 +67,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         ["domain"] = () => new OrderingDomainException("Order cannot contain the same product variant more than once."),
         ["reused"] = () => new IdempotencyKeyReusedException(Guid.NewGuid(), "reused"),
         ["concurrency"] = () => new DbUpdateConcurrencyException("The order was changed by another request."),
+        ["not-found"] = () => new OrderNotFoundException(FailedOrderId),
+        ["version-mismatch"] = () => new OrderVersionMismatchException(FailedOrderId, ExpectedVersion, ActualVersion),
         ["unsupported"] = () => new UnsupportedOrderStatusException(OrderStatus.StockReserved),
         ["unexpected"] = () => new InvalidOperationException(
             "Npgsql failed on table \"Ordering\".\"Orders\" with Password=secret")

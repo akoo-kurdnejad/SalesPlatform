@@ -106,6 +106,8 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
                 typeof(IdempotencyKeyReusedExceptionHandler),
                 typeof(DomainExceptionHandler),
                 typeof(ConcurrencyExceptionHandler),
+                typeof(OrderNotFoundExceptionHandler),
+                typeof(OrderVersionMismatchExceptionHandler),
                 typeof(UnhandledExceptionHandler)
             ],
             handlers);

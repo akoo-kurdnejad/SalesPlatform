@@ -23,6 +23,13 @@ internal static class ProblemTypes
     public const string PayloadTooLarge = "urn:salesplatform:problem:payload-too-large";
     public const string PayloadTooLargeTitle = "The request body is too large.";
 
+    // ADR-0017 Amendment 2.
+    public const string NotFound = "urn:salesplatform:problem:not-found";
+    public const string NotFoundTitle = "The resource was not found.";
+
+    public const string PreconditionFailed = "urn:salesplatform:problem:precondition-failed";
+    public const string PreconditionFailedTitle = "The resource has changed since the version given in If-Match.";
+
     public const string InternalError = "urn:salesplatform:problem:internal-error";
     public const string InternalErrorTitle = "An unexpected error occurred.";
 }

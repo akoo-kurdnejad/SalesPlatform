@@ -75,11 +75,11 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 هر دو دسته با هم می‌آیند، چون یک Amendment‌اند. استفاده‌کننده 412 در US5 است.
 
-- [ ] T007 [P] در `T.Api/Http/ApiTestFactory.cs` کلیدهای `not-found` و `version-mismatch` را به `Failures` اضافه کن و در `T.Api/Http/ProblemDetailsMappingTests.cs` تست بنویس: 404 و 412 با `type` متناظر در [problem-types.md](../001-place-order-api/contracts/problem-types.md)، با `title` و `traceId`، **بدون** `detail` و `errors`؛ شناسه و نسخه سفارش در بدنه نیست
-- [ ] T008 [P] در `T.Api/CompositionRootTests.cs`، فهرست `Exception_handlers_resolve_in_order_with_the_catch_all_last` را با دو Handler جدید، بعد از `ConcurrencyExceptionHandler` و قبل از `UnhandledExceptionHandler`، به‌روز کن
-- [ ] T009 [P] `App/Exceptions/OrderNotFoundException.cs` (با `Guid OrderId`) و `App/Exceptions/OrderVersionMismatchException.cs` (با `OrderId`، `ExpectedVersion`، `ActualVersion`) را بساز: `public sealed`، پیام انگلیسی، مستقیم از `Exception` و نه `DomainException` (data-model.md §5)
-- [ ] T010 [P] در `Api/ErrorHandling/ProblemTypes.cs` ثابت‌های `NotFound` و `PreconditionFailed` و `title`های آن‌ها را اضافه کن
-- [ ] T011 `Api/ErrorHandling/OrderNotFoundExceptionHandler.cs` و `Api/ErrorHandling/OrderVersionMismatchExceptionHandler.cs` را هم‌الگو با `ConcurrencyExceptionHandler` بساز و در `Api/ErrorHandling/ProblemDetailsServiceCollectionExtensions.cs` به ترتیب T008 ثبت کن (پیش‌نیاز: T009، T010)
+- [x] T007 [P] در `T.Api/Http/ApiTestFactory.cs` کلیدهای `not-found` و `version-mismatch` را به `Failures` اضافه کن و در `T.Api/Http/ProblemDetailsMappingTests.cs` تست بنویس: 404 و 412 با `type` متناظر در [problem-types.md](../001-place-order-api/contracts/problem-types.md)، با `title` و `traceId`، **بدون** `detail` و `errors`؛ شناسه و نسخه سفارش در بدنه نیست
+- [x] T008 [P] در `T.Api/CompositionRootTests.cs`، فهرست `Exception_handlers_resolve_in_order_with_the_catch_all_last` را با دو Handler جدید، بعد از `ConcurrencyExceptionHandler` و قبل از `UnhandledExceptionHandler`، به‌روز کن
+- [x] T009 [P] `App/Exceptions/OrderNotFoundException.cs` (با `Guid OrderId`) و `App/Exceptions/OrderVersionMismatchException.cs` (با `OrderId`، `ExpectedVersion`، `ActualVersion`) را بساز: `public sealed`، پیام انگلیسی، مستقیم از `Exception` و نه `DomainException` (data-model.md §5)
+- [x] T010 [P] در `Api/ErrorHandling/ProblemTypes.cs` ثابت‌های `NotFound` و `PreconditionFailed` و `title`های آن‌ها را اضافه کن
+- [x] T011 `Api/ErrorHandling/OrderNotFoundExceptionHandler.cs` و `Api/ErrorHandling/OrderVersionMismatchExceptionHandler.cs` را هم‌الگو با `ConcurrencyExceptionHandler` بساز و در `Api/ErrorHandling/ProblemDetailsServiceCollectionExtensions.cs` به ترتیب T008 ثبت کن (پیش‌نیاز: T009، T010)
 
 **Checkpoint گروه 2**: کل Solution سبز. پیشنهاد Commit: `feat(ordering-api): not-found and precondition-failed problem types`
 
