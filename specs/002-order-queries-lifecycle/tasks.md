@@ -45,7 +45,7 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ## Phase 1: Setup
 
-- [ ] T001 Baseline را تأیید کن (ریشه ریپو): Branch درست، `dotnet tool restore`، و سبز بودن `dotnet build SalesPlatform.slnx` و `dotnet test SalesPlatform.slnx` با Docker، قبل از هر تغییر کد
+- [x] T001 Baseline را تأیید کن (ریشه ریپو): Branch درست، `dotnet tool restore`، و سبز بودن `dotnet build SalesPlatform.slnx` و `dotnet test SalesPlatform.slnx` با Docker، قبل از هر تغییر کد
 - [x] T002 [P] متن کهنه «Proposed» را در `specs/002-order-queries-lifecycle/plan.md` (سرآیند ADRها، ردیف VI جدول Constitution، نتیجه Gate، درخت سندها) و `specs/001-place-order-api/contracts/problem-types.md` (بند `If-Match`) به Accepted اصلاح کن
 
 ---
@@ -60,14 +60,14 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 قواعد Build سخت‌گیرانه Framework برقرار است ([framework.md](../../.claude/rules/framework.md)): `ConfigureAwait(false)`، XML docs، `ArgumentNullException.ThrowIfNull`.
 
-- [ ] T003 `T.FwApp/AutofacQueryBusTests.cs` را با Query، Handler و Validator تستی بنویس (Container واقعی Autofac با `CqrsModule`؛ Handler تستی جدا از ماژول ثبت می‌شود، مثل DataAccess):
+- [x] T003 `T.FwApp/AutofacQueryBusTests.cs` را با Query، Handler و Validator تستی بنویس (Container واقعی Autofac با `CqrsModule`؛ Handler تستی جدا از ماژول ثبت می‌شود، مثل DataAccess):
   - `QueryAsync` نتیجه Handler را برمی‌گرداند و `CancellationToken` را عبور می‌دهد؛ Query برابر `null` → `ArgumentNullException`
   - Query نامعتبر → یک `ValidationException` با همه خطاها، و Handler اجرا نمی‌شود
   - Query بدون Validator اجرا می‌شود
   - `ValidationQueryHandlerDecorator` دقیقاً یک بار دور Handler است، حتی وقتی Handler در ماژول دیگری ثبت شده باشد
-- [ ] T004 [P] `FwApp/Validation/ValidationQueryHandlerDecorator.cs` را بساز: `sealed`، `<TQuery, TResult> : IQueryHandler<TQuery, TResult>`، هم‌الگو با `ValidationCommandHandlerDecorator<,>`، با همان `CommandValidator.ValidateAsync` و فیلد `_inner` (تست زنجیره به این نام تکیه دارد)
-- [ ] T005 [P] `FwApp/Autofac/AutofacQueryBus.cs` را بساز: پیاده‌سازی `IQueryBus`، هم‌الگو با `AutofacCommandBus`
-- [ ] T006 در `FwApp/Autofac/CqrsModule.cs`، `AutofacQueryBus` را به‌عنوان `IQueryBus` (`InstancePerLifetimeScope`) و Decorator اعتبارسنجی Query را ثبت کن و XML doc کلاس را به‌روز کن. ماژول `IQueryHandler<,>` را Scan **نمی‌کند** (پیش‌نیاز: T004، T005)
+- [x] T004 [P] `FwApp/Validation/ValidationQueryHandlerDecorator.cs` را بساز: `sealed`، `<TQuery, TResult> : IQueryHandler<TQuery, TResult>`، هم‌الگو با `ValidationCommandHandlerDecorator<,>`، با همان `CommandValidator.ValidateAsync` و فیلد `_inner` (تست زنجیره به این نام تکیه دارد)
+- [x] T005 [P] `FwApp/Autofac/AutofacQueryBus.cs` را بساز: پیاده‌سازی `IQueryBus`، هم‌الگو با `AutofacCommandBus`
+- [x] T006 در `FwApp/Autofac/CqrsModule.cs`، `AutofacQueryBus` را به‌عنوان `IQueryBus` (`InstancePerLifetimeScope`) و Decorator اعتبارسنجی Query را ثبت کن و XML doc کلاس را به‌روز کن. ماژول `IQueryHandler<,>` را Scan **نمی‌کند** (پیش‌نیاز: T004، T005)
 
 **Checkpoint گروه 1**: `dotnet test SalesPlatform.slnx --filter "FullyQualifiedName~Framework."` و سپس کل Solution سبز. پیشنهاد Commit: `feat(framework): query bus and validation decorator for queries`
 
