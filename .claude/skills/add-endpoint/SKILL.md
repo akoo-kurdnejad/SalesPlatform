@@ -10,20 +10,19 @@ Input: `$ARGUMENTS` (method, route, command or query). If one of them is missing
 
 ## 1. Read first
 1. `.claude/rules/api.md` and `.claude/rules/application.md`; before the tests `.claude/rules/tests.md`; if the domain changes `.claude/rules/domain.md`.
-2. The reference implementation (Spec 001): `OrdersEndpoints` and the request/response records next to it, `PlaceOrderCommand` with its validator and handler.
+2. The reference implementation (Spec 001): `OrdersEndpoints` and the request/response records next to it, `PlaceOrderCommand` with its validator and handler. For a query (Spec 002): `GetOrderByIdQuery` with its validator, and its handler in `Ordering.DataAccess/Queries`.
 3. If the work belongs to a feature under `specs/`: its `spec.md`, `plan.md`, `tasks.md` and `contracts/`. They win over assumptions.
 
 ## 2. Stop conditions
 Check these before writing code. If one applies, stop, report it and propose the next step.
-- **New error category** (an error or status that is not in the table in `api.md`, e.g. 404): propose an Amendment to ADR-0017 with `/new-adr amendment 0017`. Never add a URN, status or `IExceptionHandler` silently.
-- **Query without a query side:** check that an `IQueryBus` implementation and the registration of `IQueryHandler<,>` exist in `src/Framework/Framework.Application`. If they do not, they are a separate task (phase 1 / T5). Do not inject a handler or a DbContext into the endpoint as a shortcut.
+- **New error category** (an error or status that is not in the table in `api.md`, e.g. 403): propose an Amendment to ADR-0017 with `/new-adr amendment 0017`. Never add a URN, status or `IExceptionHandler` silently.
 - **Idempotency for a command that does not create an aggregate:** not covered by ADR-0013; it needs its own decision.
 - **Other architectural decision** (versioning, paging convention, authorization, ...): `/new-adr`.
 
 ## 3. Application layer
 1. Command or query as a `sealed record`, under `Features/<Aggregate>/Commands` or `Queries`.
 2. FluentValidation validator with Persian messages, for every field the caller controls.
-3. Handler: maps DTOs to value objects; a command handler persists through `IUnitOfWork`. A query returns a DTO, never an aggregate.
+3. Handler: maps DTOs to value objects; a command handler persists through `IUnitOfWork`. A query handler lives in `Ordering.DataAccess/Queries`, reads read rows (`ef-core.md`) and returns a DTO, never an aggregate.
 4. A creating command that must not run twice implements `IIdempotentCommand`.
 
 Registration is by assembly scan; add nothing by hand.

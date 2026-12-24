@@ -169,7 +169,7 @@ public class OrderConcurrencyTests(PostgresFixture fixture) : PostgresTestBase(f
     [InlineData(OrderStatus.Confirmed, true)]
     [InlineData(OrderStatus.Shipped, false)]
     [InlineData(OrderStatus.Completed, false)]
-    [InlineData(OrderStatus.Cancelled, false)]
+    [InlineData(OrderStatus.Cancelled, true)]        // a repeated cancel is a no-op success (ADR-0011 Amendment 3)
     [InlineData(OrderStatus.Rejected, false)]
     [InlineData(OrderStatus.StockReserved, false)]   // no state class yet (phase 4): loads, but behaviour throws
     public async Task Order_loaded_by_any_path_behaves_according_to_its_persisted_status(OrderStatus status, bool canBeCancelled)

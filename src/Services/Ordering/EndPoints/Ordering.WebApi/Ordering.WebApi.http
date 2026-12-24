@@ -52,4 +52,62 @@ Content-Type: application/json
   ]
 }
 
+# =================================================================================================================
+# Read, confirm and cancel: the nine steps of specs/002-order-queries-lifecycle/quickstart.md §3 (SC-006).
+# Run them in order, top to bottom. Step 1 is named, so the other steps take the order id from its response:
+# nothing is copied by hand. Each run places a new order (the key is a new GUID). Expected result in each title.
+# =================================================================================================================
+
+@flowCustomerId = 5b0e8c1d-6f2a-4c7e-8a93-1d4f6e2b7c90
+
+### 1. Place an order with two lines → 201 and Location
+# @name placeOrder
+POST {{Ordering.WebApi_HostAddress}}/api/orders
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "customerId": "{{flowCustomerId}}",
+  "shippingAddress": { "country": "Iran", "province": "Tehran", "city": "Tehran", "street": "Valiasr St.", "postalCode": "1234567890" },
+  "billingAddress": null,
+  "items": [
+    { "productId": "11111111-1111-1111-1111-111111111111", "productVariantId": "22222222-2222-2222-2222-222222222222",
+      "productName": "Keyboard", "sku": "kb-01", "unitPriceAmount": 1250.50, "currency": "IRR", "quantity": 2 },
+    { "productId": "33333333-3333-3333-3333-333333333333", "productVariantId": "44444444-4444-4444-4444-444444444444",
+      "productName": "Mouse", "sku": "ms-01", "unitPriceAmount": 400, "currency": "IRR", "quantity": 1 }
+  ]
+}
+
+### 2. Read the Location of step 1 → 200, Pending, ETag: "1"
+GET {{Ordering.WebApi_HostAddress}}{{placeOrder.response.headers.Location}}
+
+### 3. Confirm with If-Match: "1" → 200, Confirmed, ETag: "2"
+POST {{Ordering.WebApi_HostAddress}}/api/orders/{{placeOrder.response.body.$.orderId}}/confirm
+If-Match: "1"
+
+### 4. Cancel with If-Match: "1" (the order is at version 2 now) → 412 precondition-failed
+POST {{Ordering.WebApi_HostAddress}}/api/orders/{{placeOrder.response.body.$.orderId}}/cancel
+If-Match: "1"
+
+### 5. Cancel with If-Match: "2" and a reason → 200, Cancelled, ETag: "3"
+POST {{Ordering.WebApi_HostAddress}}/api/orders/{{placeOrder.response.body.$.orderId}}/cancel
+Content-Type: application/json
+If-Match: "2"
+
+{ "reason": "Customer changed their mind." }
+
+### 6. Cancel again without If-Match → 200, ETag: "3" unchanged (no second event)
+POST {{Ordering.WebApi_HostAddress}}/api/orders/{{placeOrder.response.body.$.orderId}}/cancel
+
+### 7. Cancel again with the old If-Match: "2" → 200, ETag: "3" unchanged (already cancelled: the version is not checked)
+POST {{Ordering.WebApi_HostAddress}}/api/orders/{{placeOrder.response.body.$.orderId}}/cancel
+If-Match: "2"
+
+### 8. Confirm with If-Match: "3" → 422 business-rule (a cancelled order cannot be confirmed)
+POST {{Ordering.WebApi_HostAddress}}/api/orders/{{placeOrder.response.body.$.orderId}}/confirm
+If-Match: "3"
+
+### 9. The customer's orders, newest first → the order of step 1 with itemCount 2 (lines, not quantities)
+GET {{Ordering.WebApi_HostAddress}}/api/orders?customerId={{flowCustomerId}}&page=1&pageSize=20
+
 ###

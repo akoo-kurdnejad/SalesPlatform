@@ -27,7 +27,7 @@ internal static class LockWaits
             if (finished is not null)
             {
                 await finished;   // surfaces its exception, if any
-                Assert.Fail("A request finished while it should still be blocked on the idempotency key.");
+                Assert.Fail("A request finished while it should still be blocked on a lock held by another request.");
             }
 
             waiting = (long)(await query.ExecuteScalarAsync())!;

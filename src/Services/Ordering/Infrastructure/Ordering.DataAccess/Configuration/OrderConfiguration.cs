@@ -74,6 +74,13 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         });
         builder.Navigation(o => o.BillingAddress).IsRequired();
 
+        // Customer order list (data-model.md §7): newest first, Id breaks CreatedAt ties so pages never overlap.
+        // Built CONCURRENTLY so the migration does not block writes to Orders while the index is created.
+        builder.HasIndex(o => new { o.CustomerId, o.CreatedAt, o.Id })
+               .HasDatabaseName("IX_Orders_CustomerId_CreatedAt_Id")
+               .IsDescending(false, true, true)
+               .IsCreatedConcurrently();
+
         builder.HasMany(o => o.Items)
                .WithOne()
                .HasForeignKey("OrderId")

@@ -2,7 +2,7 @@
 
 > **AI Continuation Instructions:** Read this file as the single source of truth for project vision, architectural boundaries, custom Framework contracts, completed milestones, and active implementation phase. Do not restart from scratch or re-litigate settled design choices (reasoning: [adr/](adr/README.md)). Resume directly from the active phase and next step in [ROADMAP.md](ROADMAP.md). Respond in Persian.
 
-- **Last Updated:** 2026-12-11
+- **Last Updated:** 2026-12-24
 - **Active Bounded Context:** `Ordering`
 - **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)).
   - ✅ T1 (State + Concurrency)، ✅ T2 (زیرساخت تست)، ✅ ادغام Framework در Monorepo (بخش 1 و 2، [ADR-0012](adr/0012-framework-monorepo-project-reference.md))، ✅ راه‌اندازی Spec Kit 1.4.7 و Constitution v1.0.0: همه در `master`.
@@ -12,10 +12,14 @@
     - [ADR-0013](adr/0013-idempotent-commands.md) (Idempotency) و [ADR-0017](adr/0017-api-error-contract-problem-details.md) (قرارداد خطای HTTP و Minimal API): Accepted.
     - [ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 2: `UnsupportedOrderStatusException` → 500.
     - **پیاده‌سازی:** ✅ T001 و گروه 1 (Domain و قواعد ورودی؛ Commit `fc2698e`). ✅ گروه 2 (T012–T022، Framework Idempotency: `IIdempotentCommand`، Fingerprint، `IdempotencyContext`، `IIdempotencyStore`، Decorator و ثبت در `CqrsModule` با زنجیره Validation → Idempotency → Handler؛ Commit `08c9f52`). ✅ گروه 3 (T023–T039: `PlaceOrderCommand` Idempotent با قاعده `Idempotency-Key`، جدول `IdempotencyRecords` و Migration `AddIdempotencyRecords`، `IdempotencyStore`، `UnitOfWork` با ذخیره اتمیک سابقه و ترجمه `23505`؛ Commit `fa7569e`). ✅ گروه 4 (T040–T056: `POST /api/orders` با Minimal API، زنجیره `IExceptionHandler` و ProblemDetails با `traceId`، سقف بدنه 256 KB با 413 طبق [ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 1، `x-internal` در OpenAPI؛ `Controllers/` حذف شد؛ Commit `77bf420`). ✅ گروه 5 (T057–T068: تست‌های HTTP روی PostgreSQL برای Story 1 تا 6 و SC-001 تا SC-004؛ SC-001 با 10 درخواست هم‌زمان و مسیر Conflict قطعی؛ Commit `573ed5f`). هیچ باگ تولیدی پیدا نشد. Build و Test کل Solution با Docker سبز (261 تست). ✅ گروه 6 (مستندات، T069–T074).
+  - ✅ **Spec 002** (T5، خواندن سفارش، فهرست سفارش‌های مشتری، لغو و تأیید) با Spec Kit طبق [ADR-0018](adr/0018-spec-driven-development-with-spec-kit.md)، روی Branch `feature/phase1-t5-order-queries-lifecycle`؛ هنوز Merge نشده.
+    - Spec، Plan و Tasks: [`specs/002-order-queries-lifecycle/`](../specs/002-order-queries-lifecycle/) (نُه گروه).
+    - [ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 3 (گذار به وضعیت فعلی بی‌اثر است؛ ترتیب بررسی `If-Match`) و [ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 2 (404 و 412): Accepted.
+    - **پیاده‌سازی:** ✅ گروه 1 (Query bus و Decorator اعتبارسنجی Query در Framework؛ `92aea53`). ✅ گروه 2 (404 و 412؛ `a95514f`). ✅ گروه 3 (ردیف‌های خواندنی؛ `9286b5e`). ✅ گروه 4 (`GET /api/orders/{id}` با `ETag`؛ `83681a4`). ✅ گروه 5 (Index `IX_Orders_CustomerId_CreatedAt_Id` با `CREATE INDEX CONCURRENTLY`، `87c10f7`؛ فهرست صفحه‌بندی‌شده، `49a29b5`). ✅ گروه 6 (لغو؛ `1f21225`). ✅ گروه 7 (تأیید؛ `e95263f`). ✅ گروه 8 (`If-Match` اختیاری و تست هم‌زمانی؛ `1ba7560`). ✅ گروه 9 (قرارداد خطا از HTTP و مستندات؛ در انتظار Review و Commit مالک).
   - **قدم بعدی دقیق:**
-    1. تصمیم مالک درباره ادامه Spec Kit (یادداشت ارزیابی در [phase-1.md](plans/phase-1.md)، بخش Spec Kit).
-    2. شروع T5 (Query side و Cancel/Confirm) روی Branch جدید از `master`.
-    - رمز user-secrets با Container محلی `postgres` (5433) جور نیست (`28P01`)؛ `dotnet run` روی دیتابیس توسعه تا اصلاح آن بالا نمی‌آید.
+    1. Review و Commit گروه 9 Spec 002، سپس Merge Branch T5 در `master`.
+    2. شروع T6 (Observability پایه) روی Branch جدید از `master`.
+    - ✅ `dotnet ef database update` روی دیتابیس محلی (5433) با user-secrets انجام شد (2026-12-24)؛ خطای قبلی `28P01` برطرف شده است. بررسی دستی Spec 002 روی PostgreSQL موقت انجام شد ([quickstart §3](../specs/002-order-queries-lifecycle/quickstart.md)).
   - Follow-up: `Framework.Autofac` (Backlog phase-1).
   - فاز 0 کامل است.
 - **CI:** سبز روی `master` ([GitHub Actions](https://github.com/akoo-kurdnejad/SalesPlatform/actions))
@@ -93,12 +97,12 @@
 - `ICommandBus` (+ پیاده‌سازی `AutofacCommandBus`)
 - `IQuery<TResult>`
 - `IQueryHandler`
-- `IQueryBus`
+- `IQueryBus` (+ پیاده‌سازی `AutofacQueryBus`)
 - `IDomainEventHandler`
 - `IDomainEventDispatcher`
-- `ValidationCommandHandlerDecorator<>` / `<,>` (FluentValidation)
+- `ValidationCommandHandlerDecorator<>` / `<,>` و `ValidationQueryHandlerDecorator<,>` (FluentValidation)
 - `IUnitOfWork` (`CommitAsync`)
-- `CqrsModule` (Autofac: ثبت `ICommandBus`، Handlerها، Validatorها و Decorator اعتبارسنجی برای یک Assembly؛ نام قبلی `OrderingApplicationModule`)
+- `CqrsModule` (Autofac: ثبت `ICommandBus`، `IQueryBus`، Command handlerها، Validatorها و Decoratorهای اعتبارسنجی برای یک Assembly؛ Query handlerها را Scan نمی‌کند، چون در لایه DataAccess هستند؛ نام قبلی `OrderingApplicationModule`)
 
 > **بدون تکرار:** Ordering از Decorator، `IUnitOfWork` (`CommitAsync`) و `CqrsModule` فریم‌ورک استفاده می‌کند. `OrderingApplicationModule` در Ordering فقط `CqrsModule` را ثبت می‌کند.
 > قواعد Framework با `tests/Framework/Framework.ArchitectureTests` اجرا می‌شوند.
@@ -130,8 +134,8 @@ Domain (Entity / ValueObject / Aggregate / BusinessRule)
 
 ```text
 EndPoints/<Ctx>.WebApi                    Host، Composition Root (Autofac)، Health check، OpenAPI، (Controllerها)
-Infrastructure/<Ctx>.DataAccess           EF Core، Configurationها، Repository، UnitOfWork، Outbox interceptor، Migration
-ApplicationCore/<Ctx>.ApplicationService  Command/Query، Handler، Validator، DTO، Autofac module (CqrsModule فریم‌ورک)
+Infrastructure/<Ctx>.DataAccess           EF Core، Configurationها، Repository، UnitOfWork، Outbox interceptor، Migration، Query handler و ردیف‌های خواندنی
+ApplicationCore/<Ctx>.ApplicationService  Command/Query، Command handler، Validator، DTO، Autofac module (CqrsModule فریم‌ورک)
 ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، DomainEvent، State، IRepository
 ```
 `WebApi → DataAccess → ApplicationService → Domain`. Domain فقط به `Framework.Domain` وابسته است.
@@ -139,7 +143,8 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 ### قراردادهای کلیدی
 - **Aggregate:** سازنده `private` + Factory `Create(...)` با چک Invariantها؛ شناسه‌های قوی (`OrderId : Id<Guid>`)؛ نقض Invariant ← `DomainException` با پیام انگلیسی ([ADR-0004](adr/0004-ddd-tactical-patterns.md)).
 - **CQRS:** Command ← `ICommandBus` ← Handler ← Repository/Aggregate ← `IUnitOfWork.CommitAsync` (همه از Framework). اعتبارسنجی با Decorator عمومی Autofac فریم‌ورک (FluentValidation، پیام فارسی) ([ADR-0006](adr/0006-cqrs-command-query-handlers.md)، [ADR-0010](adr/0010-autofac-di-container.md)).
-- **چرخه عمر سفارش:** State Pattern ([ADR-0011](adr/0011-order-lifecycle-state-pattern.md) + Amendment 1). فقط `Status` ذخیره می‌شود. شیء State داخل `Order` به‌صورت Lazy از آن ساخته می‌شود (`State => _state ??= OrderState.From(Status)`)، پس هر مسیر بارگذاری بدون کمک Repository درست کار می‌کند.
+  Query ← `IQueryBus` ← Query handler در DataAccess ← ردیف‌های خواندنی (`ToView` روی همان جدول‌ها، `AsNoTracking`) ← DTO؛ بدون Aggregate و Repository (Architecture test).
+- **چرخه عمر سفارش:** State Pattern ([ADR-0011](adr/0011-order-lifecycle-state-pattern.md) + Amendment 1 تا 3). گذار به وضعیتی که سفارش در آن است (لغو دوباره، تأیید دوباره) بی‌اثر است: بدون رویداد دوم و بدون تغییر نسخه. فقط `Status` ذخیره می‌شود. شیء State داخل `Order` به‌صورت Lazy از آن ساخته می‌شود (`State => _state ??= OrderState.From(Status)`)، پس هر مسیر بارگذاری بدون کمک Repository درست کار می‌کند.
 - **Optimistic concurrency:** `Order.Version` (`long`) یک Concurrency token است. `AggregateVersionInterceptor` با تغییر **هر** جزء Aggregate (ریشه، آیتم یا Owned type) نسخه ریشه را یکی زیاد می‌کند. سفارش جدید نسخه 1 می‌گیرد و Conflict به `DbUpdateConcurrencyException` منجر می‌شود.
   `Version` در `Order` تعریف شده، نه در Framework، چون `AggregateRoot` در Framework اصلاً `Version` ندارد (فقط `SequenceNumber`).
 - **رویدادها:** Interceptor در `SaveChanges`، Domain eventها را در همان تراکنش در `OutboxMessages` ذخیره می‌کند. `Id` = `EventId` و `EventType` = `FullName` ([ADR-0009](adr/0009-transactional-outbox-inbox.md)).
@@ -162,6 +167,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - [x] Decorator اعتبارسنجی، `IUnitOfWork` و `CqrsModule` از Framework؛ `ICommandBus` از Container واقعی Resolve می‌شود (ادغام Framework، بخش 2)
 - [x] **Spec 001 / T4، Idempotency** ([ADR-0013](adr/0013-idempotent-commands.md)): `Framework.Application.Idempotency` (Fingerprint v1، Context، Store، Decorator؛ زنجیره Validation → Idempotency → Handler)، `PlaceOrderCommand : IIdempotentCommand`، سقف اقلام و تعداد و قاعده قلم تکراری در Validator و Domain.
   جدول `IdempotencyRecords` (Migration `AddIdempotencyRecords`) در همان `SaveChanges` سفارش و Outbox؛ درخواست هم‌زمان روی کلید اصلی منتظر می‌ماند و همان نتیجه را می‌گیرد.
+- [x] **Spec 002 / T5:** `GetOrderByIdQuery` و `GetCustomerOrdersQuery` (Handler در DataAccess)، `CancelOrderCommand` (دلیل اختیاری، حداکثر 500 نویسه) و `ConfirmOrderCommand`، هر دو با `ExpectedVersion` اختیاری. `OrderNotFoundException` و `OrderVersionMismatchException` (نه `DomainException`).
 
 ### Ordering — DataAccess
 - [x] `OrderingDbContext`، Configurationها، `OrderRepository`، `UnitOfWork`
@@ -169,6 +175,8 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - [x] Migrationها: `initial`، `add_outbox_inbox`، `RequiredOwnedColumnsAndProvince` — هر سه روی `Ordering_DB` اعمال شده‌اند
 - [x] **فاز 1 / T1** (در `master`، `05abe85` و `8bf7d6a`): بازسازی Lazy State، حذف `RestoreState` و Annotation بی‌اثر `OrderStateRestoration`، Optimistic concurrency با `Version` + `AggregateVersionInterceptor`.
   Migration `AddOrderVersionConcurrencyToken` (`ADD "Version" bigint NOT NULL DEFAULT 0`) روی `Ordering_DB` اعمال شده است (2026-12-03). هر چهار Migration اعمال شده‌اند.
+- [x] **Spec 002:** ردیف‌های خواندنی `OrderReadRow` و `OrderItemReadRow` (بدون Migration؛ `ReadRowModelTests` آن‌ها را با مدل نوشتن مقایسه می‌کند) و Migration `AddOrdersCustomerListIndex` (`CREATE INDEX CONCURRENTLY`، بیرون از تراکنش).
+  این Migration روی `Ordering_DB` محلی اعمال شده است (2026-12-24).
 
 ### Ordering — WebApi / زیرساخت توسعه
 - [x] Host با Autofac، Health check PostgreSQL (`/health`)، OpenAPI، اجرای Migration در Development
@@ -176,6 +184,9 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
   `UnsupportedOrderStatusException` → 500 ([ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 2).
 - [x] تست‌ها پس از Spec 001: **261 تست**، همه سبز با Docker (Domain 60، Framework.Domain 12، Framework.Application 35، ApplicationService 29، DataAccess 9، WebApi 28، Architecture 13، Framework.Architecture 9، Integration 66).
   Integration شامل تست‌های HTTP برای Story 1 تا 6 و SC-001 تا SC-004 است، از جمله 10 درخواست واقعاً هم‌زمان با یک کلید و مسیر Conflict قطعی.
+- [x] **Spec 002 / T5** ([ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 2): `GET /api/orders/{id}` (با `ETag`)، `GET /api/orders?customerId=&page=&pageSize=`، `POST /api/orders/{id}/cancel` و `/confirm` (با `If-Match` اختیاری)، همه داخلی؛ 404 و 412 در زنجیره `IExceptionHandler`. مسیر نه‌مرحله‌ای در `Ordering.WebApi.http`.
+- [x] تست‌ها پس از Spec 002: **520 تست**، همه سبز با Docker (Domain 63، Framework.Domain 12، Framework.Application 42، ApplicationService 75، DataAccess 14، WebApi 117، Architecture 16، Framework.Architecture 9، Integration 172).
+  Integration شامل قرارداد خطای هر هفت دسته از HTTP (400، 404، 409، 412، 413، 422، 500) و لغو و تأیید واقعاً هم‌زمان (یکی 200، دیگری 409) است.
 - [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` (فقط nuget.org؛ `nuget-local/` با ادغام Framework حذف شد)
 - [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
 - [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`b3b56b0` build، `89fddd5` fix، `ab839a9` test، `28705cb` docs). هر Commit جداگانه build و تست شده است.
@@ -192,13 +203,14 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 ---
 
 ## وضعیت فعلی و محدودیت‌های شناخته‌شده
-- **سمت Query نداریم:** فقط `POST /api/orders` وجود دارد؛ `GET`، `IQueryBus` و نگاشت 404 در فاز 1 / T5.
 - **Outbox منتشر نمی‌شود:** Worker انتشار وجود ندارد و ردیف‌ها جمع می‌شوند (فاز 2.4). Inbox هنوز استفاده نمی‌شود (فاز 2.5).
 - **Stateهای Saga نداریم:** `StockReserved` / `AwaitingPayment` / `PaymentSuccess` / `PaymentFailed` / `StockFailed` کلاس State ندارند. سفارش با این وضعیت‌ها بارگذاری می‌شود، اما هر رفتاری روی آن خطا می‌دهد (فاز 4).
 - **`SequenceNumber` (Framework):** ذخیره نمی‌شود و پس از بارگذاری از صفر شروع می‌شود. پیشنهاد: انتقال `Version` به `AggregateRoot` در Framework (حالا داخل همین ریپو) و تصمیم درباره `SequenceNumber` در همان تغییر.
 - **Framework.Application به Autofac وابسته است** (`AutofacCommandBus`، `CqrsModule`). Follow-up در ADR-0012 و Backlog: جداکردن به `Framework.Autofac`.
-- **`Ordering.DataAccess` هنوز `ProjectReference` به `Ordering.ApplicationService` دارد،** اما از وقتی `UnitOfWork` به `IUnitOfWork` فریم‌ورک تکیه دارد، هیچ نوعی از آن استفاده نمی‌کند. می‌شود در یک تغییر جدا حذفش کرد.
+- **`Ordering.DataAccess` به `Ordering.ApplicationService` وابسته است و باید بماند:** Query handlerها Queryها و DTOهای آن را می‌گیرند و برمی‌گردانند (ADR-0006). Self-test در `LayerDependencyTests` این وابستگی را می‌سنجد.
 - **امنیت:** قیمت و نام کالا از Request می‌آیند و Endpoint تا ساخت Basket/Pricing «داخلی» است.
+- **امنیت:** خواندن، فهرست، لغو و تأیید احراز هویت ندارند؛ هر فراخواننده‌ای هر سفارشی را می‌بیند یا تغییر می‌دهد و `customerId` از QueryString می‌آید (IDOR تا فاز 5). همه «داخلی» و با `x-internal` در OpenAPI.
+- **دلیل لغو** فقط در Payload رویداد Outbox است (Backlog phase-1).
 - **امنیت:** پسورد قدیمی Postgres که در تاریخچه git ریپوی عمومی است، از 2026-12-03 بی‌اعتبار است (Rotate شد، فاز 0.2).
 
 ---
@@ -207,7 +219,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
 1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ✅ 0.2، Rotate پسورد Postgres (2026-12-03).
-2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 و 2) ← ✅ Spec Kit + Constitution ← **✅ T3+T4 (Spec 001)** `POST /api/orders` + ProblemDetails + Idempotency (هر شش گروه ✅، Merge در `master`؛ [tasks](../specs/001-place-order-api/tasks.md)) ← **T5 Query و Cancel/Confirm (بعدی)** ← T6 Observability.
+2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 و 2) ← ✅ Spec Kit + Constitution ← **✅ T3+T4 (Spec 001)** `POST /api/orders` + ProblemDetails + Idempotency (هر شش گروه ✅، Merge در `master`؛ [tasks](../specs/001-place-order-api/tasks.md)) ← **✅ T5 (Spec 002)** Query و Cancel/Confirm (هر نُه گروه ✅، در انتظار Merge؛ [tasks](../specs/002-order-queries-lifecycle/tasks.md)) ← **T6 Observability (بعدی)**.
 
 ---
 

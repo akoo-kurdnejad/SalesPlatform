@@ -16,6 +16,8 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
     private const string BusinessRuleType = "urn:salesplatform:problem:business-rule";
     private const string KeyReusedType = "urn:salesplatform:problem:idempotency-key-reused";
     private const string ConcurrencyType = "urn:salesplatform:problem:concurrency-conflict";
+    private const string NotFoundType = "urn:salesplatform:problem:not-found";
+    private const string PreconditionFailedType = "urn:salesplatform:problem:precondition-failed";
     private const string InternalErrorType = "urn:salesplatform:problem:internal-error";
     private const string PayloadTooLargeType = "urn:salesplatform:problem:payload-too-large";
 
@@ -116,6 +118,23 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
     }
 
     [Theory]
+    [InlineData("not-found", HttpStatusCode.NotFound, NotFoundType)]
+    [InlineData("version-mismatch", HttpStatusCode.PreconditionFailed, PreconditionFailedType)]
+    public async Task Missing_order_and_version_mismatch_have_their_own_type_and_reveal_no_order_data(
+        string key, HttpStatusCode status, string type)
+    {
+        using var response = await _client.SendAsync(PlaceOrderRequests.Post(key));
+        using var problem = await AssertProblemAsync(response, status, type);
+
+        Assert.False(problem.RootElement.TryGetProperty("detail", out _));
+        Assert.False(problem.RootElement.TryGetProperty("errors", out _));
+        var raw = problem.RootElement.GetRawText();
+        Assert.DoesNotContain(ApiTestFactory.FailedOrderId.ToString(), raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain($"{ApiTestFactory.ExpectedVersion}", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain($"{ApiTestFactory.ActualVersion}", raw, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("unsupported")]   // ADR-0011 Amendment 2: a data/program error, not the caller's
     [InlineData("unexpected")]
     public async Task Other_exceptions_are_500_without_internal_details_and_are_logged_with_the_traceId(string key)
@@ -189,7 +208,8 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
     [Fact]
     public async Task Wrong_method_is_a_405_problem_with_a_traceId()
     {
-        using var response = await _client.GetAsync(PlaceOrderRequests.Path);
+        // DELETE: /api/orders answers GET (the customer order list) and POST, nothing else.
+        using var response = await _client.DeleteAsync(PlaceOrderRequests.Path);
 
         using var _ = await AssertProblemAsync(response, HttpStatusCode.MethodNotAllowed, expectedType: null);
     }
@@ -209,13 +229,5 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
         if (expectedType is not null)
             Assert.Equal(expectedType, root.GetProperty("type").GetString());
         return problem;
-    }
-
-    /// <summary>A stream without a length, so HttpClient cannot send a Content-Length.</summary>
-    private sealed class NonSeekableStream(byte[] data) : MemoryStream(data)
-    {
-        public override bool CanSeek => false;
-
-        public override long Length => throw new NotSupportedException();
     }
 }

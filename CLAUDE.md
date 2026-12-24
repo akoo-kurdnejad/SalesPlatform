@@ -8,37 +8,44 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
 **Talk to the user in Persian.** Code, identifiers and commit messages are English. User-facing validation messages (FluentValidation) are Persian; `DomainException` messages are English.
 
 ## Current state
-- Only the **Ordering** bounded context exists: Domain, Application, EF Core persistence (with Outbox/Inbox and idempotency tables) and one endpoint, `POST /api/orders`.
-  It is internal (price and name come from the caller), returns ProblemDetails errors and requires an `Idempotency-Key` header.
-- No message broker and no query side yet (next: phase 1 / T5).
+- Only the **Ordering** bounded context exists: Domain, Application, EF Core persistence (with Outbox/Inbox and idempotency tables) and five internal endpoints, all without authentication and with ProblemDetails errors:
+  - `POST /api/orders`: place an order (price and name come from the caller), requires an `Idempotency-Key` header.
+  - `GET /api/orders/{id}`: one order with an `ETag` (its version); `GET /api/orders?customerId=&page=&pageSize=`: a customer's orders, newest first.
+  - `POST /api/orders/{id}/cancel` (optional reason) and `POST /api/orders/{id}/confirm`: repeating either is a no-op; optional `If-Match` (412 on another version).
+- Query side: `IQueryBus` (`AutofacQueryBus`) with a validation decorator; query handlers in `Ordering.DataAccess/Queries` read flat read rows, never the aggregate (ADR-0006).
+- No message broker yet. Next: phase 1 / T6 (`docs/plans/phase-1.md`).
 - **Spec 001 (`specs/001-place-order-api/`, phase 1 T3+T4) is implemented.** Design: ADR-0013, ADR-0017 (with Amendment 1: 413) and ADR-0011 Amendment 2; HTTP contract: its `contracts/`.
+- **Spec 002 (`specs/002-order-queries-lifecycle/`, phase 1 T5) is implemented.** Design: ADR-0006, ADR-0011 Amendment 3 (a transition to the current status is a no-op) and ADR-0017 Amendment 2 (404, 412); HTTP contract: its `contracts/`.
 
 ## Open items
-- No query side yet: no `GET /api/orders/{id}`, no `IQueryBus` handler, no 404 mapping (phase 1 / T5).
-- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load fine, but any behaviour throws `UnsupportedOrderStatusException` (→ 500). Add states before the saga writes these statuses.
+- `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load and are readable, but any behaviour throws `UnsupportedOrderStatusException` (→ 500). Add states before the saga writes these statuses.
 - No outbox publisher (background worker) yet — rows accumulate in `Ordering.OutboxMessages`.
+- The read, list, cancel and confirm endpoints trust the caller: any caller sees or changes any order, `customerId` comes from the query string (phase 5, identity).
 
 ## Layout
 ```
 src/Framework/                  In-house shared kernel (ADR-0012); own, stricter Directory.Build.props + .editorconfig
   Framework.Domain              Entity, AggregateRoot, ValueObject, Id, DomainEvent, business rules. No dependencies
-  Framework.Application         CQRS contracts, Autofac command bus + CqrsModule, decorators, IUnitOfWork
+  Framework.Application         CQRS contracts, Autofac command and query bus + CqrsModule, decorators, IUnitOfWork
 src/Services/Ordering/
   ApplicationCore/Ordering.Domain              Aggregates, value objects, domain events, states. No EF/infra refs
-  ApplicationCore/Ordering.ApplicationService  Commands, handlers, validators, DTOs, Autofac module
+  ApplicationCore/Ordering.ApplicationService  Commands + handlers, queries (no handlers), validators, DTOs, exceptions, Autofac module
   Infrastructure/Ordering.DataAccess           DbContext, configurations, repositories, interceptors, migrations
+    Queries/                    Query handlers and their read rows (`ToView` onto the tables); mapping in Queries/Configuration
   EndPoints/Ordering.WebApi                    Host, Autofac container, health checks, OpenAPI. No Controllers
     Endpoints/                  Minimal API groups (`OrdersEndpoints`), request/response DTOs
     ErrorHandling/              `ProblemTypes` (URNs), one `IExceptionHandler` per category, `AddOrderingProblemDetails()`
-    OpenApi/                    `[InternalEndpoint]` → `x-internal` + required `Idempotency-Key` header
-    Http/                       `RequestBodySizeLimitMiddleware` (256 KB cap, also under TestServer)
+    OpenApi/                    `[InternalEndpoint]` → `x-internal` + required `Idempotency-Key` header; `OrderContractTransformer`
+                                (id/query formats, `ETag`, `If-Match`)
+    Http/                       `RequestBodySizeLimitMiddleware` (per-endpoint cap, also under TestServer), `OrderETag`,
+                                `RequestFormat` (string → Guid/int, all format errors in one 400)
 tests/Framework/                Framework.Domain.Tests, Framework.Application.Tests (no DB), Framework.ArchitectureTests
 tests/Services/Ordering/        xUnit; only IntegrationTests uses a database
   Ordering.Domain.Tests              domain model, state per persisted status
   Ordering.ApplicationService.Tests  validators
-  Ordering.DataAccess.Tests          DI wiring, outbox interceptor, EF model rules (no InMemory)
+  Ordering.DataAccess.Tests          DI wiring, outbox interceptor, EF model rules, read rows vs write model (no InMemory)
   Ordering.WebApi.Tests              real host + composition root, exception→ProblemDetails mapping, OpenAPI
-  Ordering.ArchitectureTests         layer dependencies (ArchUnitNET), no DTOs in Domain's public surface
+  Ordering.ArchitectureTests         layer dependencies (ArchUnitNET), no DTOs in Domain's public surface, query handlers never use the aggregate
   Ordering.IntegrationTests          everything that needs PostgreSQL. Needs Docker: one Testcontainers container
                                      (postgres:17-alpine) per run, migrations once, Respawn reset before each test
 deploy/                         docker-compose for local infra

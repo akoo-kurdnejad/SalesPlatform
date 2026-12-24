@@ -5,6 +5,7 @@
 > هر تصمیم معماری جدید = یک ADR قبل از پیاده‌سازی.
 
 - **تاریخ تدوین:** 2026-12-03
+- **آخرین بازبینی:** 2026-12-24 — پیش‌نیازهای قرارداد رویداد (2.0)، Inventory حداقلی در فاز 2، فاز 4.5 (Kafka) و مسیر یادگیری. شماره فازهای قبلی عوض نشد، چون ADRها و Specها به آن‌ها ارجاع می‌دهند.
 - **فرض پایه:** پروژه یادگیری بلندمدت (ADR-0002). اگر هدف به محصول تجاری تغییر کند، این Roadmap بازنویسی می‌شود.
 
 ---
@@ -29,16 +30,17 @@
 
 | # | کار | نکته طراحی |
 |---|---|---|
-| 1.1 | ثبت `ICommandBus`/`IQueryBus` در Autofac + Minimal API با `POST /api/orders` | Endpoint فقط Request → Command؛ Response = `201 Created` + Location. ✅ `ICommandBus` با `CqrsModule` فریم‌ورک ثبت شده (ادغام Framework، [ADR-0012](adr/0012-framework-monorepo-project-reference.md)). ✅ Endpoint با Minimal API (Spec 001، [ADR-0017](adr/0017-api-error-contract-problem-details.md)). `IQueryBus` باقی است (T5) |
-| 1.2 | Exception → ProblemDetails (`IExceptionHandler`): Validation → 400، Domain/BusinessRule → 422، NotFound → 404، Concurrency → 409 | ✅ با URNهای ثابت و `traceId` ([ADR-0017](adr/0017-api-error-contract-problem-details.md))، به‌علاوه 413 و 500 بدون جزئیات داخلی. NotFound → 404 با اولین Query در T5 |
+| 1.1 | ثبت `ICommandBus`/`IQueryBus` در Autofac + Minimal API با `POST /api/orders` | Endpoint فقط Request → Command؛ Response = `201 Created` + Location. ✅ `ICommandBus` با `CqrsModule` فریم‌ورک ثبت شده (ادغام Framework، [ADR-0012](adr/0012-framework-monorepo-project-reference.md)). ✅ Endpoint با Minimal API (Spec 001، [ADR-0017](adr/0017-api-error-contract-problem-details.md)). ✅ `IQueryBus` (`AutofacQueryBus`) در T5 (Spec 002) |
+| 1.2 | Exception → ProblemDetails (`IExceptionHandler`): Validation → 400، Domain/BusinessRule → 422، NotFound → 404، Concurrency → 409 | ✅ با URNهای ثابت و `traceId` ([ADR-0017](adr/0017-api-error-contract-problem-details.md))، به‌علاوه 413 و 500 بدون جزئیات داخلی. ✅ NotFound → 404 و `If-Match` ناهماهنگ → 412 در T5 (ADR-0017 Amendment 2) |
 | 1.3 | **Idempotency** برای PlaceOrder (هدر `Idempotency-Key` + جدول/Unique index) | Retry کلاینت یا Gateway نباید دو سفارش بسازد. ✅ Decorator در Application و ذخیره اتمیک با سفارش ([ADR-0013](adr/0013-idempotent-commands.md))؛ تست 10 درخواست هم‌زمان |
 | 1.4 | Optimistic concurrency روی `Version` aggregate (بررسی Mapping فعلی) | لازم برای وقتی Saga و API هم‌زمان روی یک سفارش کار می‌کنند |
-| 1.5 | سمت Query: `GET /api/orders/{id}` و `GET /api/orders?customerId=` با Pagination | Read side با EF `AsNoTracking` + Projection مستقیم به DTO (نه Repository). Dapper/Mongo فعلاً Overengineering است |
-| 1.6 | Commandهای Cancel / Confirm (برای تست State pattern از بیرون) | |
+| 1.5 | سمت Query: `GET /api/orders/{id}` و `GET /api/orders?customerId=` با Pagination | Read side با EF `AsNoTracking` + Projection مستقیم به DTO (نه Repository). Dapper/Mongo فعلاً Overengineering است. ✅ Spec 002: Query handler در DataAccess روی ردیف‌های خواندنی، `ETag` از `Version`، Offset pagination با Index `IX_Orders_CustomerId_CreatedAt_Id`. `customerId` تا فاز 5 ناامن است (داخلی) |
+| 1.6 | Commandهای Cancel / Confirm (برای تست State pattern از بیرون) | ✅ Spec 002: تکرار هر دو بی‌اثر است (ADR-0011 Amendment 3)، `If-Match` اختیاری (412)، تغییر هم‌زمان 409 |
 | 1.7 | Observability پایه: Serilog structured logging + OpenTelemetry (traces/metrics) + Correlation Id | ارزان‌ترین زمان اضافه‌کردنش الان است، قبل از سرویس دوم |
 | 1.8 | تست‌های WebApi واقعی (WebApplicationFactory + Testcontainers Postgres) | جایگزین وابستگی به متغیر `ORDERING_TEST_CONNECTION` |
 | 1.9 | اصلاح بازسازی State: حذف `RestoreState` عمومی و Annotation بی‌اثر `OrderStateRestoration`؛ مشتق‌کردن `_state` از `Status` (Lazy) | الان فقط `GetByIdAsync` State را بازسازی می‌کند؛ هر مسیر بارگذاری دیگر Order با State غلط می‌دهد |
 | 1.10 | Architecture tests (ArchUnitNET یا NetArchTest) برای جهت وابستگی لایه‌ها و قانون «DTO وارد Domain نمی‌شود» | ADRهای 0003 و 0007 را از سند به قانون اجراشدنی در CI تبدیل می‌کند |
+| 1.11 | `traceId` در ProblemDetails: `Activity.Id` کل traceparent است (`00-<trace>-<span>-<flags>`)؛ برای جستجوی مستقیم در Tempo/Loki خود Trace ID لازم است (همراه T6) | قرارداد ADR-0017 است؛ تغییر آن Amendment می‌خواهد |
 
 **ریسک مهم (Security/Business):** الان `UnitPriceAmount` و `ProductName` از Request می‌آیند. در سیستم واقعی قیمت هرگز از کلاینت پذیرفته نمی‌شود.
 تا ساخت Basket/Pricing، این Endpoint را «داخلی» در نظر بگیرید؛ در فاز 4 ورودی Ordering به رویداد/درخواست Checkout از Basket تبدیل می‌شود که قیمت را از Pricing گرفته است.
@@ -49,6 +51,16 @@
 
 ## فاز 2 — Messaging (۲ هفته)
 
+**2.0 — پیش‌نیازهای قرارداد رویداد (قبل از Publisher؛ تصمیم‌ها در ADR-0016):**
+
+| # | مشکل فعلی | چرا مهم است |
+|---|---|---|
+| 2.0.1 | `OrderPlacedDomainEvent` اقلام سفارش را ندارد | Inventory نمی‌داند چه چیزی را رزرو کند |
+| 2.0.2 | Domain event مستقیم سریالایز می‌شود و `EventType` همان `FullName` کلاس است | تغییر نام یا Namespace قرارداد بین سرویس‌ها را می‌شکند |
+| 2.0.3 | Outbox شناسه و نسخه Aggregate را ندارد و `CorrelationId` هیچ‌وقت پر نمی‌شود | لازم برای ترتیب، Partition key (فاز 4.5) و Trace سرتاسری |
+| 2.0.4 | `OutboxDomainEventInterceptor` قبل از `AggregateVersionInterceptor` ثبت شده | اگر نسخه به پیام اضافه شود، مقدار قبل از افزایش ثبت می‌شود |
+| 2.0.5 | `DomainEvent` زمان را از `DateTimeOffset.UtcNow` می‌گیرد | خلاف قاعده `TimeProvider`؛ زمان رویداد با `CreatedAt` سفارش یکی نیست |
+
 | # | کار |
 |---|---|
 | 2.1 | **ADR-0015: Message broker و کتابخانه** (گزینه‌ها پایین) |
@@ -57,6 +69,7 @@
 | 2.4 | Outbox Publisher (`BackgroundService`): Batch + `FOR UPDATE SKIP LOCKED` + Retry با Backoff + `RetryCount/Error` + سیاست پاک‌سازی |
 | 2.5 | Inbox در اولین Consumer (حذف تکرار روی `MessageId` در همان تراکنش پردازش) |
 | 2.6 | Dead-letter queue و Poison message handling |
+| 2.7 | **Inventory حداقلی** (Walking skeleton): فقط مصرف `OrderPlaced` و ثبت رزرو، به‌عنوان اولین Consumer واقعی برای 2.5 و 2.6. مدل کامل در فاز 3 |
 
 **گزینه‌های Broker library (پیش‌نویس ADR-0015):**
 
@@ -75,7 +88,7 @@
 ## فاز 3 — سرویس‌های Catalog و Inventory (۳ تا ۴ هفته)
 
 - **Catalog:** ساده و CRUD-محور (عمداً DDD سبک) — محصول، Variant، SKU. انتشار `ProductCreated/Updated`.
-- **Inventory:** Aggregate `StockItem`، رزرو/آزادسازی موجودی با Concurrency درست؛ Consumer روی `OrderPlaced`.
+- **Inventory (تکمیل نسخه حداقلی فاز 2):** Aggregate `StockItem`، رزرو/آزادسازی موجودی با Concurrency درست؛ Consumer روی `OrderPlaced`.
 - استخراج قالب سرویس (Template یا `dotnet new` template) از Ordering تا سرویس‌های بعدی سریع ساخته شوند.
 - **ADR:** ارتباط همزمان (REST یا gRPC) — پیشنهاد: gRPC برای سرویس‌به‌سرویس داخلی، REST برای بیرون.
 - **ADR:** Local orchestration — docker-compose یا .NET Aspire AppHost (با ۳+ سرویس، Aspire برای Dev ارزش دارد).
@@ -85,11 +98,25 @@
 ## فاز 4 — Payment و Saga سفارش (۳ هفته)
 
 - **ADR: Saga — Orchestration یا Choreography.** پیشنهاد: Orchestration داخل Ordering (Process Manager)؛ Enum فعلی (`StockReserved`, `AwaitingPayment`, ...) عملاً همین را فرض کرده است.
+- **در همان ADR:** وضعیت Saga جدا از `Order.Status` یا داخل آن؟ پیشنهاد: موجودیت جدا (Process Manager با جدول خودش)، تا `Order` به جزئیات پرداخت و انبار وابسته نشود. در این صورت بند بعدی بازنویسی می‌شود.
 - Stateهای جدید برای `StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed` (الان `RestoreState` برایشان Exception می‌دهد).
 - Payment با Gateway جعلی (Fake PSP) + Webhook ساختگی.
 - Compensation: شکست پرداخت → آزادسازی موجودی → Reject سفارش. Timeout برای پرداخت.
 
 **DoD:** سناریوهای Happy path، کمبود موجودی، شکست پرداخت و Timeout در تست End-to-End پاس می‌شوند.
+
+---
+
+## فاز 4.5 — Event streaming با Kafka
+
+> برای محصولی در این اندازه، دو Broker **Overengineering** است؛ اینجا فقط هدف یادگیری آن را توجیه می‌کند. RabbitMQ برای گردش کار سفارش می‌ماند؛ Kafka برای تاریخچه رویدادها و Replay.
+
+- **ADR (پیش از شروع):** نقش Kafka کنار RabbitMQ؛ و Outbox polling یا CDC با Debezium.
+- Topic رویدادهای سفارش با Partition key = `OrderId`؛ Consumer group، Offset، Retention و Compaction.
+- Read model و گزارش فروش که از صفر با Replay بازسازی می‌شود.
+- تکامل Schema (سازگاری رو به عقب) با Schema registry یا قرارداد نسخه‌دار.
+
+**DoD:** Read model حذف و با Replay کامل بازسازی می‌شود و نتیجه یکی است؛ ترتیب رویدادهای هر سفارش با چند Consumer حفظ می‌شود (تست شده).
 
 ---
 
@@ -121,6 +148,26 @@ Notification، Fulfillment، Customer؛ Read model با MongoDB فقط جایی 
 
 ---
 
+## مسیر یادگیری
+
+| فاز | مفاهیم | ابزار |
+|---|---|---|
+| 1 | CQRS، ETag، هم‌زمانی، Tracing | Postgres (MVCC، `EXPLAIN`)، OpenTelemetry، Grafana |
+| 2 | At-least-once، Inbox، DLQ، نسخه‌بندی قرارداد | RabbitMQ، `SKIP LOCKED`، Partial index |
+| 3 | مرز Context، رزرو موجودی، Contract test | gRPC، Aspire |
+| 4 | Orchestration، Compensation، Timeout | RabbitMQ |
+| 4.5 | Partition، Consumer group، Replay، CDC | Kafka، Debezium |
+| 5 | OIDC، جلوگیری از IDOR، Cache | Redis، YARP یا Ocelot، Keycloak |
+| 6 و 7 | SLO، Circuit breaker، Backpressure، Load test | k6، Kubernetes (اختیاری) |
+
+**تقسیم کار (تصمیم مالک، 2026-12-24):**
+- **مالک خودش می‌نویسد:** بخش‌های اصلی هر فاز، مثل Outbox publisher، Inbox، Saga و Consumer کافکا؛ و سناریوهای شکستی که باید تست شوند. ابزار فقط راهنمایی و Review می‌کند.
+- **ابزار می‌نویسد:** کد همه تست‌ها و کار تکراری، مثل DTO، پیکربندی، Migration و Endpoint؛ مالک Review می‌کند.
+
+**روال هر جلسه:** مفهوم و Trade-off روی کد خود پروژه → تصمیم و ADR → پیاده‌سازی → خراب‌کردن عمدی (مثلاً قطع Broker وسط انتشار) → Review و چند سؤال در سطح مصاحبه معماری.
+
+---
+
 ## Track موازی — نمایش حرفه‌ای (Portfolio)
 
 هدف دوم پروژه ارتقای رزومه است. ارزش رزومه از **عمق و کامل‌بودن** می‌آید، نه تعداد تکنولوژی. هر فاز این خروجی‌های نمایشی را هم دارد:
@@ -139,7 +186,7 @@ Notification، Fulfillment، Customer؛ Read model با MongoDB فقط جایی 
 
 ## روش کار ترکیبی
 - **چت Project «SalesPlatform» در Claude:** برنامه‌ریزی، طراحی، پیش‌نویس ADR، Review کد و پیشرفت.
-- **Claude Code داخل Repo:** پیاده‌سازی، Build، تست، Migration، Commit.
+- **Claude Code داخل Repo:** پیاده‌سازی طبق [تقسیم کار](#مسیر-یادگیری)، Build، تست، Migration.
 - **Git workflow:** هر Task در یک Branch جدید از `master` (`feature/phase<N>-t<M>-<slug>`). Claude Code تغییرات را **Commit نمی‌کند**؛ مالک پروژه Code review، Commit و Merge را انجام می‌دهد.
 - **منبع حقیقت مشترک:** همین فایل + `CHECKPOINT.md` + git log. هر Task در Claude Code با به‌روزرسانی CHECKPOINT و Commit تمام می‌شود تا چت برنامه‌ریزی از همان نقطه ادامه دهد.
 

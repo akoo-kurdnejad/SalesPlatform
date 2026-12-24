@@ -25,4 +25,5 @@ Why: [ADR-0004](../../docs/adr/0004-ddd-tactical-patterns.md), [ADR-0007](../../
 - Only `Status` is persisted. The state object is derived lazily inside `Order` (`State => _state ??= OrderState.From(Status)`, `_state` unmapped), so every load path works without help from the repository.
 - Transitions go through `Order.SetState`, which updates `_state` and `Status` together. Everything else uses `State`, never `_state` directly (Amendment 1).
 - New mutating behaviour = new virtual on `OrderState` + override in the states that allow it.
+- **A transition to the status the order is already in is a no-op** (Amendment 3): the target state overrides the method with an empty body, so `Order` changes nothing, raises no second event and keeps its `Version` (`CancelledOrderState.Cancel`, `ConfirmedOrderState.Confirm`). The first event's data (e.g. the cancel reason) stays.
 - `OrderState.From` throws `UnsupportedOrderStatusException` (not a `DomainException`) for a status without a state class, so it maps to 500, not 422 (Amendment 2).

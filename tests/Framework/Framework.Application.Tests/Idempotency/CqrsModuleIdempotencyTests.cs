@@ -57,7 +57,7 @@ public class CqrsModuleIdempotencyTests
     }
 
     /// <summary>Walks the decorator chain through each decorator's private <c>_inner</c> field, outermost first.</summary>
-    private static List<Type> Chain(object handler)
+    internal static List<Type> Chain(object handler)
     {
         var chain = new List<Type>();
         for (var current = handler; current is not null;)

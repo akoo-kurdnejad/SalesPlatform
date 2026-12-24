@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Ordering.IntegrationTests.Infrastructure;
@@ -14,8 +13,6 @@ namespace Ordering.IntegrationTests.PlaceOrderApi;
 /// </summary>
 public class ErrorContractTests(PostgresFixture fixture) : PostgresTestBase(fixture)
 {
-    private static readonly string[] Leaks = ["   at ", "Exception", "Npgsql", "Ordering.", "\"Orders\""];
-
     public static TheoryData<string, int, string> Categories => new()
     {
         { "invalid-input", 400, "urn:salesplatform:problem:validation" },
@@ -36,26 +33,13 @@ public class ErrorContractTests(PostgresFixture fixture) : PostgresTestBase(fixt
         var (key, body) = await ArrangeAsync(category, client, failing);
         using var response = await PostAsync(client, key, body);
 
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True((int)response.StatusCode == status, $"Expected {status}, got {(int)response.StatusCode}: {text}");
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-
-        using var problem = JsonDocument.Parse(text);
-        var root = problem.RootElement;
-        Assert.Equal(type, root.GetProperty("type").GetString());
-        Assert.Equal(status, root.GetProperty("status").GetInt32());
-        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("title").GetString()));
-        var traceId = root.GetProperty("traceId").GetString();
-        Assert.False(string.IsNullOrWhiteSpace(traceId));
-
-        foreach (var leak in Leaks)
-            Assert.DoesNotContain(leak, text, StringComparison.Ordinal);
+        var traceId = await ProblemAssert.HasContractShapeAsync(response, status, type);
 
         if (status == 500)
         {
             // FR-013: support can find the full exception by the traceId the caller got.
             Assert.Contains(logs.Entries, e =>
-                e.Level == LogLevel.Error && e.Exception is SimulatedStorageFailureException && e.Message.Contains(traceId!));
+                e.Level == LogLevel.Error && e.Exception is SimulatedStorageFailureException && e.Message.Contains(traceId));
         }
     }
 

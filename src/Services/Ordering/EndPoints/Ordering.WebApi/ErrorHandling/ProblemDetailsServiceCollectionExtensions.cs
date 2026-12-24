@@ -18,6 +18,8 @@ internal static class ProblemDetailsServiceCollectionExtensions
         services.AddExceptionHandler<IdempotencyKeyReusedExceptionHandler>();
         services.AddExceptionHandler<DomainExceptionHandler>();
         services.AddExceptionHandler<ConcurrencyExceptionHandler>();
+        services.AddExceptionHandler<OrderNotFoundExceptionHandler>();
+        services.AddExceptionHandler<OrderVersionMismatchExceptionHandler>();
         services.AddExceptionHandler<UnhandledExceptionHandler>();
 
         // Unreadable bodies throw BadHttpRequestException in every environment (the default is Development only),

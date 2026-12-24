@@ -3,6 +3,7 @@ using Framework.Application.Autofac;
 using Framework.Application.Commands;
 using Framework.Application.Idempotency;
 using Framework.Application.Persistence;
+using Framework.Application.Queries;
 using Framework.Application.Validation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
@@ -10,6 +11,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Ordering.ApplicationService.DTOs.Orders;
 using Ordering.ApplicationService.Features.Orders.Commands;
+using Ordering.ApplicationService.Features.Orders.Queries;
+using Ordering.DataAccess.Queries;
 using Ordering.Domain.Models.Orders.Repository;
 using Ordering.WebApi.ErrorHandling;
 
@@ -106,6 +109,8 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
                 typeof(IdempotencyKeyReusedExceptionHandler),
                 typeof(DomainExceptionHandler),
                 typeof(ConcurrencyExceptionHandler),
+                typeof(OrderNotFoundExceptionHandler),
+                typeof(OrderVersionMismatchExceptionHandler),
                 typeof(UnhandledExceptionHandler)
             ],
             handlers);
@@ -134,6 +139,64 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
         var bus = scope.ServiceProvider.GetRequiredService<ICommandBus>();
 
         Assert.IsType<AutofacCommandBus>(bus);
+    }
+
+    [Fact]
+    public void QueryBus_resolves_from_the_real_container()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        Assert.IsType<AutofacQueryBus>(scope.ServiceProvider.GetRequiredService<IQueryBus>());
+    }
+
+    [Fact]
+    public void GetOrderById_handler_chain_is_validation_then_the_handler()
+    {
+        // The handler is registered by the DataAccess module and the decorator by CqrsModule: both must meet, exactly once.
+        using var scope = _factory.Services.CreateScope();
+
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<IQueryHandler<GetOrderByIdQuery, OrderDetailsDTO>>());
+
+        Assert.Equal(
+            [typeof(ValidationQueryHandlerDecorator<GetOrderByIdQuery, OrderDetailsDTO>), typeof(GetOrderByIdQueryHandler)],
+            chain.Select(h => h.GetType()));
+    }
+
+    [Fact]
+    public void CancelOrder_handler_chain_is_validation_then_the_handler_without_idempotency()
+    {
+        // A cancel is not an IIdempotentCommand: repeating it is safe because the state itself makes it a no-op (R9).
+        using var scope = _factory.Services.CreateScope();
+
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<ICommandHandler<CancelOrderCommand, OrderLifecycleResultDTO>>());
+
+        Assert.Equal(
+            [typeof(ValidationCommandHandlerDecorator<CancelOrderCommand, OrderLifecycleResultDTO>), typeof(CancelOrderCommandHandler)],
+            chain.Select(h => h.GetType()));
+    }
+
+    [Fact]
+    public void ConfirmOrder_handler_chain_is_validation_then_the_handler_without_idempotency()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<ICommandHandler<ConfirmOrderCommand, OrderLifecycleResultDTO>>());
+
+        Assert.Equal(
+            [typeof(ValidationCommandHandlerDecorator<ConfirmOrderCommand, OrderLifecycleResultDTO>), typeof(ConfirmOrderCommandHandler)],
+            chain.Select(h => h.GetType()));
+    }
+
+    [Fact]
+    public void GetCustomerOrders_handler_chain_is_validation_then_the_handler()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<IQueryHandler<GetCustomerOrdersQuery, OrderSummaryPageDTO>>());
+
+        Assert.Equal(
+            [typeof(ValidationQueryHandlerDecorator<GetCustomerOrdersQuery, OrderSummaryPageDTO>), typeof(GetCustomerOrdersQueryHandler)],
+            chain.Select(h => h.GetType()));
     }
 
     [Fact]

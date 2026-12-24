@@ -10,12 +10,14 @@
 | T2 | 1.8، 1.10 | Testcontainers Postgres + Architecture tests | — |
 | T3 | 1.1، 1.2 | `POST /api/orders` + CommandBus + ProblemDetails | ADR-0017 |
 | T4 | 1.3 | Idempotency-Key برای ثبت سفارش | ADR-0013 |
-| T5 | 1.5، 1.6 | Query side (Get/List) + Cancel/Confirm | — |
+| T5 | 1.5، 1.6 | Query side (Get/List) + Cancel/Confirm (Spec 002، Spec Kit) | [ADR-0018](../adr/0018-spec-driven-development-with-spec-kit.md) (روال) |
 | T6 | 1.7 | Observability پایه (OpenTelemetry) | ADR-0014 |
 
 > شماره ADRها ترتیبی‌اند. ADR-0012 به ادغام Framework در Monorepo رسید؛ ADR Broker در فاز 2 شماره 0015 و Integration Event شماره 0016 را می‌گیرد (ROADMAP).
 
 ## آزمایش Spec Kit (Spec-Driven Development) — تصمیم 2026-12-03
+
+> **نتیجه (2026-12-11):** ادامه برای فیچرهای رفتاری، به‌عنوان روال دائمی: [ADR-0018](../adr/0018-spec-driven-development-with-spec-kit.md). قواعد پایین دائمی شدند؛ اصلاحات (سند سبک‌تر، اصلاح سندها هم‌زمان با تغییر طراحی) در ADR است. T5 با Spec Kit (Spec 002) انجام می‌شود؛ T6 زیرساختی است و با روش معمول.
 
 - **دامنه:** T3 و T4 (ثبت سفارش از HTTP + Idempotency) با [GitHub Spec Kit](https://github.github.com/spec-kit/) انجام می‌شوند. T1 و T2 و T5 و T6 با روش فعلی.
 - **چرا این دو:** رفتار بیزنسی و معیار پذیرش روشن دارند؛ Taskهای زیرساختی (T2، T6) برای SDD فقط تشریفات‌اند.
@@ -123,13 +125,21 @@
 
 ## T5 — Query side و Cancel/Confirm
 
+> با Spec Kit طبق [ADR-0018](../adr/0018-spec-driven-development-with-spec-kit.md): Spec 002 در `specs/002-*`، روی Branch `feature/phase1-t5-order-queries-lifecycle`. متن پایین پیشنهاد اولیه و ورودی Plan است.
+
 - Query handlerها در **DataAccess** پیاده‌سازی می‌شوند (Interface در Application)، با `AsNoTracking` و Projection مستقیم به DTO؛ از Repository عبور نمی‌کنند. این CQRS عمل‌گرایانه با یک دیتابیس است؛ Read model جدا (Mongo) فعلاً Overengineering است.
 - `GET /api/orders/{id}` و `GET /api/orders?customerId=&page=&pageSize=` با سقف `pageSize`. Offset pagination فعلاً کافی است؛ Keyset وقتی حجم واقعاً بزرگ شد.
 - ⚠️ IDOR: فیلتر `customerId` از QueryString تا Identity (فاز 5) ناامن است. فعلاً داخلی؛ در فاز 5 از Claim گرفته می‌شود.
 - `POST /api/orders/{id}/cancel` و `/confirm`: Confirm در عمل کار Saga است؛ اینجا فقط برای تست State pattern از بیرون و به‌عنوان Endpoint داخلی/ادمین.
 - اختیاری: `ETag` از `Version` و `If-Match` روی Cancel.
 
-**DoD:** ثبت → خواندن → لغو با `.http`؛ لغو سفارش لغوشده → 422.
+**DoD:** ثبت → خواندن → لغو با `.http`؛ لغو سفارش لغوشده → موفقیت بی‌اثر (2xx، بدون رویداد دوم).
+✅ انجام شد (Spec 002، نُه گروه؛ [tasks](../../specs/002-order-queries-lifecycle/tasks.md)):
+- Query handlerها در DataAccess روی ردیف‌های خواندنی (`ToView` روی همان جدول‌ها)، نه Aggregate؛ Architecture test این را می‌سنجد.
+- Offset pagination با Index ترکیبی `IX_Orders_CustomerId_CreatedAt_Id` که `CONCURRENTLY` ساخته می‌شود.
+- `ETag` و `If-Match` هر دو انجام شد، روی لغو و تأیید ([ADR-0017](../adr/0017-api-error-contract-problem-details.md) Amendment 2: 404 و 412).
+- تکرار لغو و تأیید بی‌اثر است، حتی با `If-Match` قدیمی ([ADR-0011](../adr/0011-order-lifecycle-state-pattern.md) Amendment 3).
+- مسیر نه‌مرحله‌ای DoD در `Ordering.WebApi.http`، با بررسی دستی روی PostgreSQL موقت.
 
 ---
 
@@ -149,6 +159,7 @@
   - چون کد فقط OTLP می‌فرستد، تعویض Backend فقط تغییر Endpoint است، نه کد.
 - **فاز 6:** جداکردن Collector، Prometheus، Loki و Tempo به Containerهای مستقل با Retention، Dashboardهای سفارشی (RED metrics هر سرویس) و Alert — نزدیک به چیدمان Production.
 - Correlation: `traceId` استاندارد W3C؛ همان مقدار در ProblemDetails (T3). Log و Trace در Grafana با `traceId` به هم لینک می‌شوند.
+- سنجش استفاده از `IX_Orders_CustomerId_CreatedAt_Id` با داده واقعی (Spec 002، ریسک‌های [plan](../../specs/002-order-queries-lifecycle/plan.md#ریسکها)).
 
 **DoD:** یک درخواست ثبت سفارش در Grafana: Trace در Tempo با Span مربوط به EF، لاگ‌های همان `traceId` در Loki، و Metric درخواست‌ها در Prometheus.
 
@@ -164,6 +175,8 @@
 | فاز 3 | انتقال `AggregateVersionInterceptor` به `BuildingBlocks` یا Framework (همراه قالب مشترک سرویس‌ها). | با سرویس دوم (Catalog یا Inventory) همین منطق لازم می‌شود و نباید کپی شود. اگر `Version` به `AggregateRoot` در Framework منتقل شود (Framework 1.1.0)، Interceptor کنار آن قرار می‌گیرد. | Review T1 |
 | فاز 3 | ساخت Dictionary «(Entity type، مقدار کلید) → Entry» یک بار در هر `SaveChanges`، به‌جای جستجوی خطی در `FindTrackedPrincipal`. | الان برای هر Entry تغییرکرده کل Entryهای ردیابی‌شده پیمایش می‌شود: O(n²). برای Aggregateهای کوچک فعلی بی‌اثر است، اما در Batch یا Saga که چندین Aggregate در یک `DbContext` ردیابی می‌شوند گران می‌شود. | Review T1 |
 | فاز 1 (بعد از T3) | جداکردن `AutofacCommandBus` و `CqrsModule` به پروژه جدید **`Framework.Autofac`**. Framework.Application فقط Abstractionها (`ICommandBus`، Handlerها، Decorator، `IUnitOfWork`) را نگه دارد. | الان Framework.Application به Autofac وابسته است، پس هر مصرف‌کننده Abstractionها مجبور به Autofac است. با جداسازی، Architecture test «Framework.Application به Autofac وابسته نیست» ممکن می‌شود. Follow-up در [ADR-0012](../adr/0012-framework-monorepo-project-reference.md). | ادغام Framework، بخش 2 |
+| بعد از T5، قبل از پاک‌سازی Outbox (فاز 2.4) | ذخیره دلیل لغو و رد در خود `Order` (ستون nullable، مثلاً `CancellationReason`)، همراه Migration و ADR-0011 Amendment. سفارش‌های قبلی از Payload رویداد لغو در Outbox پر می‌شوند. | دلیل الان فقط در Payload رویداد است. Outbox صف موقت تحویل است و با پاک‌سازی آن دلیل برای همیشه گم می‌شود. | Review گروه 6 (Spec 002)؛ تصمیم مالک، 2026-12-24 |
+| قبل از فاز 4 | انتقال نام هدرهای HTTP (`If-Match` و `Idempotency-Key`) از Validatorهای Application به WebApi. الان `PlaceOrderCommandValidator.IdempotencyKeyField` و `CancelOrderCommandValidator.ExpectedVersionField` نام هدر هستند و `OrdersEndpoints`، `OrderETag` و `ValidationExceptionHandler.HeaderFields` از آن‌ها می‌خوانند. Validator با نام Property خطا بدهد و WebApi آن را به نام هدر ترجمه کند. | نام هدر جزء قرارداد HTTP است و Application نباید آن را بشناسد. وقتی در فاز 4 همین Commandها از Saga یا Message فرستاده شوند، کلید خطای آن‌ها نباید نام یک هدر HTTP باشد. | تصمیم مالک، 2026-12-24 (گروه 9 Spec 002) |
 
 ---
 
