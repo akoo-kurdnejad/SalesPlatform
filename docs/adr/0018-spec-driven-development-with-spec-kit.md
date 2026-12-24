@@ -61,5 +61,5 @@ Taskهای زیرساختی، Refactoring، ارتقای وابستگی و Obser
 ## اقدامات (Action Items)
 - [x] به‌روزرسانی `docs/plans/phase-1.md`: T5 با Spec Kit؛ ارجاع بخش «آزمایش Spec Kit» به این ADR
 - [x] افزودن به `docs/adr/README.md`
-- [ ] Spec 002 (T5) با همین روال
+- [x] Spec 002 (T5) با همین روال
 - [ ] در صورت نیاز، به‌روزرسانی Constitution برای ارجاع به این ADR (تغییر جدا)

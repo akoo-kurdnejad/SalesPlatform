@@ -8,7 +8,8 @@ Why: [ADR-0017](../../docs/adr/0017-api-error-contract-problem-details.md), [ADR
 
 ## Endpoints
 - Minimal API (`MapGroup` + `TypedResults`), no Controllers.
-- An endpoint only maps Request → Command, dispatches through `ICommandBus` and maps the result; no try/catch.
+- An endpoint only maps Request → Command or Query, dispatches through `ICommandBus` or `IQueryBus` and maps the result; no try/catch.
+- Take a route id and a query-string number as `string` / `string?` (no `:guid` or `:int` constraint) and convert them with `Http/RequestFormat`. A malformed value is then a 400 under its own name, together with the request's other format errors, and never a 404 or an empty 400.
 - An endpoint that trusts caller data (price, name) is internal: add `InternalEndpointAttribute` (→ `x-internal` in OpenAPI) and say so in its description.
 - Cap the body per endpoint with `RequestSizeLimitAttribute` metadata, not globally (Amendment 1).
 - `RequestBodySizeLimitMiddleware` enforces that cap itself, because TestServer ignores `IHttpMaxRequestBodySizeFeature`. It must stay after `UseRouting`; `UseExceptionHandler` stays first.
@@ -19,9 +20,11 @@ Why: [ADR-0017](../../docs/adr/0017-api-error-contract-problem-details.md), [ADR
 | Error | Status |
 |---|---|
 | Validation, unreadable body | 400 |
+| Not found (`OrderNotFoundException`) | 404 |
 | Business rule (`DomainException`, `BusinessRuleValidationException`) | 422 |
 | Idempotency key reused | 422 |
 | Concurrency | 409 |
+| `If-Match` does not match the version (`OrderVersionMismatchException`) | 412 |
 | Payload too large | 413 |
 | Everything else, without internal details | 500 |
 
@@ -30,6 +33,12 @@ Why: [ADR-0017](../../docs/adr/0017-api-error-contract-problem-details.md), [ADR
 - `errors` keys are the caller's camelCase JSON paths (`items[1].quantity`). Header names stay verbatim: list them in `ValidationExceptionHandler.HeaderFields`.
 - Keep `RouteHandlerOptions.ThrowOnBadRequest = true`; by default only Development throws, and elsewhere an unreadable body ends as an empty 400.
 - In .NET 10 exceptions handled by an `IExceptionHandler` are not logged by the middleware; `UnhandledExceptionHandler` logs the 500 itself (with `traceId`).
+- 404 and 412 have neither `detail` nor `errors`, and never echo the order id or a version (Amendment 2).
+
+## ETag and If-Match (ADR-0017 Amendment 2, ADR-0011 Amendment 3)
+- The ETag of an order is its `Version` as a strong tag, `"3"` with the quotes (`Http/OrderETag`). Read, cancel and confirm set it; cancel and confirm also after a no-op.
+- `If-Match` is optional and only on state changes. Read it from `Request.Headers`, not by binding, with `OrderETag.TryParse`: exactly one strong tag, so `W/"3"`, `*`, a list or two headers are 400 under `If-Match`.
+- The version is compared in the handler, not in the endpoint: an order already in the target status is a no-op whatever the version (→ 200); otherwise a different version is 412. A change committed in between is still 409 from the concurrency token, never 412.
 
 ## Idempotency over HTTP
 - The key comes from the required `Idempotency-Key` header. Bind it as optional, so the validator reports a missing key together with the other errors.

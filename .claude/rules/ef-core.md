@@ -10,6 +10,12 @@ Why: [ADR-0008](../../docs/adr/0008-postgresql-efcore-database-per-service.md), 
 - Tables in schema `Ordering`; money as `numeric(18,2)`; timestamps `timestamp with time zone`.
 - A foreign key to a strongly-typed key uses the same CLR type (`OrderId`, with its converter), not `Guid`: EF rejects the mismatch. The column stays `uuid`.
 
+## Read rows for queries (ADR-0006)
+- Query handlers read flat, `internal` read rows (`Queries/OrderReadRow`, `OrderItemReadRow`) mapped onto the **existing** tables with `ToView`, never the aggregate. `ToView` keeps them out of migrations; no database view exists.
+- Their configurations live apart, in `Queries/Configuration/`, and write out every column's name and type; they must equal the write model's configuration.
+- **A column change touches both models in the same change:** the write configuration and the read row with its configuration. `ReadRowModelTests` (DataAccess.Tests) compares them, and `has-pending-model-changes` must stay empty: a change there means a read row is mapped wrong.
+- Read with `AsNoTracking()` and `Select` straight into the DTO, in one SQL command where the result must be consistent (details and its ETag).
+
 ## Optimistic concurrency
 - `Order.Version` (`long`) is an EF concurrency token. Any new aggregate root gets the same treatment by having a `long Version` property configured with `IsConcurrencyToken()`.
 - `AggregateVersionInterceptor` bumps the root's `Version` whenever any entity of the aggregate changes (root, item, owned type), walking foreign keys up to the `IAggregateRoot`; new aggregates get `Version = 1`.

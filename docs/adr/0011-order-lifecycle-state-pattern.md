@@ -178,7 +178,7 @@ ADR-0017 هر `DomainException` را به **422** (نقض قاعده کسب‌و
 
 ### اقدامات
 - [x] پذیرش این Amendment توسط مالک پروژه (Proposed → Accepted، 2026-12-17)
-- [ ] Override در `ConfirmedOrderState` و `CancelledOrderState`
-- [ ] به‌روزرسانی تست‌هایی که برای این دو حالت `DomainException` انتظار دارند
-- [ ] ترتیب بررسی بند 7 در دو Command Handler
+- [x] Override در `ConfirmedOrderState` و `CancelledOrderState`
+- [x] به‌روزرسانی تست‌هایی که برای این دو حالت `DomainException` انتظار دارند
+- [x] ترتیب بررسی بند 7 در دو Command Handler
 - [x] به‌روزرسانی DoD بخش T5 در `docs/plans/phase-1.md` (لغو سفارش لغوشده: موفقیت بی‌اثر)

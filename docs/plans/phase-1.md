@@ -134,6 +134,12 @@
 - اختیاری: `ETag` از `Version` و `If-Match` روی Cancel.
 
 **DoD:** ثبت → خواندن → لغو با `.http`؛ لغو سفارش لغوشده → موفقیت بی‌اثر (2xx، بدون رویداد دوم).
+✅ انجام شد (Spec 002، نُه گروه؛ [tasks](../../specs/002-order-queries-lifecycle/tasks.md)):
+- Query handlerها در DataAccess روی ردیف‌های خواندنی (`ToView` روی همان جدول‌ها)، نه Aggregate؛ Architecture test این را می‌سنجد.
+- Offset pagination با Index ترکیبی `IX_Orders_CustomerId_CreatedAt_Id` که `CONCURRENTLY` ساخته می‌شود.
+- `ETag` و `If-Match` هر دو انجام شد، روی لغو و تأیید ([ADR-0017](../adr/0017-api-error-contract-problem-details.md) Amendment 2: 404 و 412).
+- تکرار لغو و تأیید بی‌اثر است، حتی با `If-Match` قدیمی ([ADR-0011](../adr/0011-order-lifecycle-state-pattern.md) Amendment 3).
+- مسیر نه‌مرحله‌ای DoD در `Ordering.WebApi.http`، با بررسی دستی روی PostgreSQL موقت.
 
 ---
 
@@ -170,6 +176,7 @@
 | فاز 3 | ساخت Dictionary «(Entity type، مقدار کلید) → Entry» یک بار در هر `SaveChanges`، به‌جای جستجوی خطی در `FindTrackedPrincipal`. | الان برای هر Entry تغییرکرده کل Entryهای ردیابی‌شده پیمایش می‌شود: O(n²). برای Aggregateهای کوچک فعلی بی‌اثر است، اما در Batch یا Saga که چندین Aggregate در یک `DbContext` ردیابی می‌شوند گران می‌شود. | Review T1 |
 | فاز 1 (بعد از T3) | جداکردن `AutofacCommandBus` و `CqrsModule` به پروژه جدید **`Framework.Autofac`**. Framework.Application فقط Abstractionها (`ICommandBus`، Handlerها، Decorator، `IUnitOfWork`) را نگه دارد. | الان Framework.Application به Autofac وابسته است، پس هر مصرف‌کننده Abstractionها مجبور به Autofac است. با جداسازی، Architecture test «Framework.Application به Autofac وابسته نیست» ممکن می‌شود. Follow-up در [ADR-0012](../adr/0012-framework-monorepo-project-reference.md). | ادغام Framework، بخش 2 |
 | بعد از T5، قبل از پاک‌سازی Outbox (فاز 2.4) | ذخیره دلیل لغو و رد در خود `Order` (ستون nullable، مثلاً `CancellationReason`)، همراه Migration و ADR-0011 Amendment. سفارش‌های قبلی از Payload رویداد لغو در Outbox پر می‌شوند. | دلیل الان فقط در Payload رویداد است. Outbox صف موقت تحویل است و با پاک‌سازی آن دلیل برای همیشه گم می‌شود. | Review گروه 6 (Spec 002)؛ تصمیم مالک، 2026-12-24 |
+| قبل از فاز 4 | انتقال نام هدرهای HTTP (`If-Match` و `Idempotency-Key`) از Validatorهای Application به WebApi. الان `PlaceOrderCommandValidator.IdempotencyKeyField` و `CancelOrderCommandValidator.ExpectedVersionField` نام هدر هستند و `OrdersEndpoints`، `OrderETag` و `ValidationExceptionHandler.HeaderFields` از آن‌ها می‌خوانند. Validator با نام Property خطا بدهد و WebApi آن را به نام هدر ترجمه کند. | نام هدر جزء قرارداد HTTP است و Application نباید آن را بشناسد. وقتی در فاز 4 همین Commandها از Saga یا Message فرستاده شوند، کلید خطای آن‌ها نباید نام یک هدر HTTP باشد. | تصمیم مالک، 2026-12-24 (گروه 9 Spec 002) |
 
 ---
 

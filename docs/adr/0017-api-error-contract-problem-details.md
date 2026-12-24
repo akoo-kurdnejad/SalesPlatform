@@ -195,6 +195,6 @@
 ### اقدامات
 - [x] پذیرش این Amendment توسط مالک پروژه (Proposed → Accepted، 2026-12-17)
 - [x] به‌روزرسانی [problem-types.md](../../specs/001-place-order-api/contracts/problem-types.md) (با علامت Proposed)
-- [ ] دو ثابت در `ProblemTypes` و دو `IExceptionHandler`
-- [ ] افزودن `If-Match` به `ValidationExceptionHandler.HeaderFields`
-- [ ] به‌روزرسانی جدول خطا در `.claude/rules/api.md`
+- [x] دو ثابت در `ProblemTypes` و دو `IExceptionHandler`
+- [x] افزودن `If-Match` به `ValidationExceptionHandler.HeaderFields`
+- [x] به‌روزرسانی جدول خطا در `.claude/rules/api.md`

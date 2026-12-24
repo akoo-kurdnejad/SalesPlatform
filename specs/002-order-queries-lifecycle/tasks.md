@@ -314,25 +314,46 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ## Phase 8 (گروه 9): Polish & Cross-Cutting
 
-- [ ] T077 [P] `T.Int/OrdersApi/ErrorContractTests.cs` (SC-004): برای 400، 404، 409، 412، 413، 422 و 500 از HTTP، همان بررسی `T.Int/PlaceOrderApi/ErrorContractTests.cs` (`type`، `title`، `status`، `traceId`، بدون نشت جزئیات داخلی)؛ بررسی مشترک را در `T.Int/Infrastructure/ProblemAssert.cs` بگذار تا کپی نشود
-- [ ] T078 [P] مسیر نه‌مرحله‌ای [quickstart.md](quickstart.md) §3 را به `Api/Ordering.WebApi.http` اضافه کن، با ارجاع به پاسخ درخواست ثبت تا شناسه دستی کپی نشود (SC-006)
-- [ ] T079 [P] قواعد را در `.claude/rules/` و `.claude/skills/` به‌روز کن:
+- [x] T077 [P] `T.Int/OrdersApi/ErrorContractTests.cs` (SC-004): برای 400، 404، 409، 412، 413، 422 و 500 از HTTP، همان بررسی `T.Int/PlaceOrderApi/ErrorContractTests.cs` (`type`، `title`، `status`، `traceId`، بدون نشت جزئیات داخلی)؛ بررسی مشترک را در `T.Int/Infrastructure/ProblemAssert.cs` بگذار تا کپی نشود
+- [x] T078 [P] مسیر نه‌مرحله‌ای [quickstart.md](quickstart.md) §3 را به `Api/Ordering.WebApi.http` اضافه کن، با ارجاع به پاسخ درخواست ثبت تا شناسه دستی کپی نشود (SC-006)
+- [x] T079 [P] قواعد را در `.claude/rules/` و `.claude/skills/` به‌روز کن:
   - `.claude/rules/api.md`: ردیف‌های 404 و 412، `IQueryBus` در کنار `ICommandBus`، `ETag` و `If-Match`، و گرفتن شناسه و عدد به شکل `string?`
   - `.claude/rules/application.md`: `AutofacQueryBus`، `ValidationQueryHandlerDecorator`، و محل Query Handlerها
   - `.claude/rules/ef-core.md`: ردیف‌های خواندنی، پوشه Configuration جدا، و تغییر هم‌زمان ستون در دو مدل
   - `.claude/rules/domain.md`: گذار بی‌اثر به وضعیت فعلی (Amendment 3)
   - `.claude/skills/add-endpoint/SKILL.md`: شرط توقف «Query without a query side» دیگر برقرار نیست
-- [ ] T080 [P] `CLAUDE.md`: بخش‌های Current state، Open items و Layout را به‌روز کن (پنج Endpoint، Query side موجود، قدم بعدی T6)
-- [ ] T081 [P] `docs/CHECKPOINT.md`، `docs/ROADMAP.md` (آیتم‌های 1.2، 1.5 و 1.6) و `docs/plans/phase-1.md` (T5) را به‌روز کن. در CHECKPOINT، بند «`Ordering.DataAccess` از هیچ نوع `Ordering.ApplicationService` استفاده نمی‌کند» دیگر درست نیست
-- [ ] T082 [P] جفت DataAccess → ApplicationService را به `Rule_detects_a_real_dependency_on_an_inner_layer` در `T.Arch/LayerDependencyTests.cs` اضافه و کامنت کهنه آن را اصلاح کن
-- [ ] T083 [P] اقدامات انجام‌شده را در `docs/adr/0006-cqrs-command-query-handlers.md`، `docs/adr/0011-order-lifecycle-state-pattern.md` (Amendment 3)، `docs/adr/0017-api-error-contract-problem-details.md` (Amendment 2) و `docs/adr/0018-spec-driven-development-with-spec-kit.md` تیک بزن؛ متن تصمیم تغییر نمی‌کند
-- [ ] T084 اعتبارسنجی نهایی طبق `specs/002-order-queries-lifecycle/quickstart.md`:
+- [x] T080 [P] `CLAUDE.md`: بخش‌های Current state، Open items و Layout را به‌روز کن (پنج Endpoint، Query side موجود، قدم بعدی T6)
+- [x] T081 [P] `docs/CHECKPOINT.md`، `docs/ROADMAP.md` (آیتم‌های 1.2، 1.5 و 1.6) و `docs/plans/phase-1.md` (T5) را به‌روز کن. در CHECKPOINT، بند «`Ordering.DataAccess` از هیچ نوع `Ordering.ApplicationService` استفاده نمی‌کند» دیگر درست نیست
+- [x] T082 [P] جفت DataAccess → ApplicationService را به `Rule_detects_a_real_dependency_on_an_inner_layer` در `T.Arch/LayerDependencyTests.cs` اضافه و کامنت کهنه آن را اصلاح کن
+- [x] T083 [P] اقدامات انجام‌شده را در `docs/adr/0006-cqrs-command-query-handlers.md`، `docs/adr/0011-order-lifecycle-state-pattern.md` (Amendment 3)، `docs/adr/0017-api-error-contract-problem-details.md` (Amendment 2) و `docs/adr/0018-spec-driven-development-with-spec-kit.md` تیک بزن؛ متن تصمیم تغییر نمی‌کند
+- [x] T084 اعتبارسنجی نهایی طبق `specs/002-order-queries-lifecycle/quickstart.md`:
   - Build بدون Warning، همه تست‌ها با Docker سبز، و `has-pending-model-changes` بدون تغییر
   - مقایسه `/openapi/v1.json` با [orders.openapi.yaml](contracts/orders.openapi.yaml)؛ اختلاف‌ها رفع یا در قرارداد ثبت شوند
   - بررسی دستی SC-006 **الزامی** است: دقیقاً طبق [quickstart.md §3](quickstart.md#3-بررسی-دستی-sc-006)، روی PostgreSQL موقت همان بخش، نه user-secrets و نه دیتابیس محلی
   - خلاصه فایل‌های تغییرکرده برای مالک، بدون Commit
 
 **Checkpoint گروه 9**: پیشنهاد دو Commit: `test(ordering-api): error contract of the order endpoints` و `docs: order queries, cancel and confirm (T5)`
+
+✅ انجام شد (2026-12-24):
+- Build بدون Warning؛ 520 تست با Docker سبز؛ `has-pending-model-changes` بدون تغییر.
+- T077: بررسی مشترک در `ProblemAssert`؛ تست Spec 001 هم از آن استفاده می‌کند. برای 409، `RaceAsync` از `ConcurrentLifecycleTests` به `OrdersApi` منتقل شد تا کپی نشود.
+- T084، بررسی دستی روی PostgreSQL موقت (`127.0.0.1:55432`، بدون Volume): هر نُه مرحله مطابق انتظار. Outbox در پایان دقیقاً یک رویداد ثبت، یک تأیید و یک لغو داشت. Migration `AddOrdersCustomerListIndex` هنگام Startup اجرا شد.
+- مقایسه OpenAPI: اختلافی در مسیرها، پارامترها، پاسخ‌ها و هدرها نیست. اختلاف‌های Schema در سرآیند [orders.openapi.yaml](contracts/orders.openapi.yaml) ثبت شد.
+
+Commit اول: تست‌ها، یعنی T077 و T082:
+- `T.Int/Infrastructure/ProblemAssert.cs` (جدید)
+- `T.Int/OrdersApi/ErrorContractTests.cs` (جدید)
+- `T.Int/OrdersApi/OrdersApi.cs`
+- `T.Int/OrdersApi/ConcurrentLifecycleTests.cs`
+- `T.Int/PlaceOrderApi/ErrorContractTests.cs`
+- `T.Arch/LayerDependencyTests.cs`
+
+Commit دوم: مستندات و نمونه HTTP، یعنی T078 تا T081، T083 و T084:
+- `Api/Ordering.WebApi.http`
+- `.claude/rules/api.md`، `application.md`، `ef-core.md` و `domain.md`؛ `.claude/skills/add-endpoint/SKILL.md`
+- `CLAUDE.md`، `docs/CHECKPOINT.md`، `docs/ROADMAP.md` و `docs/plans/phase-1.md`
+- `docs/adr/0006-*.md`، `0011-*.md`، `0017-*.md` و `0018-*.md`
+- `specs/002-order-queries-lifecycle/contracts/orders.openapi.yaml` و همین `tasks.md`
 
 ---
 
