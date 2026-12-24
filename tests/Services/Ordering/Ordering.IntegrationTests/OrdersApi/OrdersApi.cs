@@ -7,6 +7,7 @@ using Ordering.Domain.Models.Orders.Creation;
 using Ordering.Domain.Models.Orders.Entities;
 using Ordering.Domain.Models.Orders.Enums;
 using Ordering.Domain.Models.Orders.ValueObjects;
+using Ordering.IntegrationTests.Infrastructure;
 
 namespace Ordering.IntegrationTests.OrdersApi;
 
@@ -83,6 +84,39 @@ internal static class OrdersApi
             Assert.True(request.Headers.TryAddWithoutValidation(IfMatchHeader, value));
 
         return await client.SendAsync(request);
+    }
+
+    // ---- two changes at the same time ----------------------------------------------------------------------------
+
+    /// <summary>
+    /// Sends <paramref name="first"/> on a new host, holds its commit, sends <paramref name="second"/>, and releases the commit
+    /// only when PostgreSQL shows the second waiting on the order's row lock. Returns both responses; the caller disposes them.
+    /// Store the order through the main factory first: the interceptor holds the <b>first</b> commit of the new host.
+    /// </summary>
+    public static async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceAsync(
+        PostgresFixture fixture, Func<HttpClient, Task<HttpResponseMessage>> first, Func<HttpClient, Task<HttpResponseMessage>> second)
+    {
+        var hold = new BlockingCommitInterceptor(failAfterRelease: false);
+        await using var host = fixture.Factory.WithTestHooks(interceptors: hold);
+
+        var firstRequest = first(host.CreateClient());
+        Task<HttpResponseMessage>? secondRequest = null;
+        try
+        {
+            var held = await Task.WhenAny(hold.Holding, firstRequest, Task.Delay(TimeSpan.FromSeconds(30)));
+            if (held == firstRequest)
+                await firstRequest;   // surfaces the request's own exception
+            Assert.True(held == hold.Holding, "Timed out waiting for the first request to hold its commit, or it finished first.");
+
+            secondRequest = second(host.CreateClient());
+            await LockWaits.WaitForAsync(fixture.ConnectionString, expected: 1, [secondRequest]);
+        }
+        finally
+        {
+            hold.Release();
+        }
+
+        return (await firstRequest, await secondRequest);
     }
 
     // ---- what is stored ------------------------------------------------------------------------------------------

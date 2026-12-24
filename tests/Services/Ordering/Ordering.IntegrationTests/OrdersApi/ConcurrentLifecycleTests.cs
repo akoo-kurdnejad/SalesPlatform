@@ -16,7 +16,7 @@ namespace Ordering.IntegrationTests.OrdersApi;
 /// Plain <c>Task.WhenAll</c> does not prove this: one request may commit before the other loads the order, and then the
 /// loser sees the new status (no-op or 422) instead of a conflict. So the first commit is held
 /// (<see cref="BlockingCommitInterceptor"/>) until PostgreSQL shows the second request waiting on the order's row lock
-/// (<see cref="LockWaits"/>). A request in that wait has loaded version 1 and sent <c>UPDATE ... WHERE "Version" = 1</c>, so
+/// (<see cref="LockWaits"/>, both in <see cref="OrdersApi.RaceAsync"/>). A request in that wait has loaded version 1 and sent <c>UPDATE ... WHERE "Version" = 1</c>, so
 /// once the first commits, only the concurrency token can stop it.
 /// </para>
 /// The order is stored through the main factory: the interceptor holds the <b>first</b> commit of its host, and every race
@@ -131,38 +131,9 @@ public class ConcurrentLifecycleTests(PostgresFixture fixture) : PostgresTestBas
         await AssertUnchangedAsync(Factory, id, afterRace);
     }
 
-    /// <summary>
-    /// Sends <paramref name="first"/>, holds its commit, sends <paramref name="second"/>, and releases the commit only when
-    /// the second waits on the order's row lock. Returns both responses; the caller disposes them.
-    /// </summary>
-    private async Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceAsync(Guid orderId, Change first, Change second)
-    {
-        var hold = new BlockingCommitInterceptor(failAfterRelease: false);
-        await using var host = Factory.WithTestHooks(interceptors: hold);
-
-        var firstRequest = first(host.CreateClient(), orderId);
-        Task<HttpResponseMessage>? secondRequest = null;
-        try
-        {
-            await WaitAsync(hold.Holding, firstRequest, "the first request to hold its commit");
-            secondRequest = second(host.CreateClient(), orderId);
-            await LockWaits.WaitForAsync(Fixture.ConnectionString, expected: 1, [secondRequest]);
-        }
-        finally
-        {
-            hold.Release();
-        }
-
-        return (await firstRequest, await secondRequest);
-    }
-
-    private static async Task WaitAsync(Task signal, Task request, string what)
-    {
-        var finished = await Task.WhenAny(signal, request, Task.Delay(TimeSpan.FromSeconds(30)));
-        if (finished == request)
-            await request;   // surfaces the request's own exception
-        Assert.True(finished == signal, $"Timed out waiting for {what}, or the request finished first.");
-    }
+    /// <inheritdoc cref="OrdersApi.RaceAsync"/>
+    private Task<(HttpResponseMessage First, HttpResponseMessage Second)> RaceAsync(Guid orderId, Change first, Change second) =>
+        OrdersApi.RaceAsync(Fixture, client => first(client, orderId), client => second(client, orderId));
 
     /// <summary>A 200 in <paramref name="status"/>; returns the version from the ETag.</summary>
     private static async Task<long> AssertInStatusAsync(HttpResponseMessage response, string status)
