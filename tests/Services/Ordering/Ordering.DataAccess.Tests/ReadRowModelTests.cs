@@ -15,7 +15,7 @@ public class ReadRowModelTests
 {
     private static readonly string[] OrderColumns =
     [
-        "Id", "CustomerId", "Status", "CreatedAt", "TotalAmount", "Currency", "Version",
+        "Id", "CustomerId", "Status", "CreatedAt", "TotalAmount", "Currency", "Version", "ClosureReason",
         "Shipping_Country", "Shipping_Province", "Shipping_City", "Shipping_Street", "Shipping_PostalCode",
         "Billing_Country", "Billing_Province", "Billing_City", "Billing_Street", "Billing_PostalCode"
     ];

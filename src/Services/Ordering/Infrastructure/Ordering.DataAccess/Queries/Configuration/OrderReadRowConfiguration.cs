@@ -22,6 +22,7 @@ internal sealed class OrderReadRowConfiguration : IEntityTypeConfiguration<Order
         builder.Property(r => r.TotalAmount).HasColumnName("TotalAmount").HasColumnType("numeric(18,2)");
         builder.Property(r => r.Currency).HasColumnName("Currency").HasColumnType("character varying(10)");
         builder.Property(r => r.Version).HasColumnName("Version").HasColumnType("bigint");
+        builder.Property(r => r.ClosureReason).HasColumnName("ClosureReason").HasColumnType("character varying(500)");
 
         builder.Property(r => r.ShippingCountry).HasColumnName("Shipping_Country").HasColumnType("character varying(100)");
         builder.Property(r => r.ShippingProvince).HasColumnName("Shipping_Province").HasColumnType("character varying(100)");

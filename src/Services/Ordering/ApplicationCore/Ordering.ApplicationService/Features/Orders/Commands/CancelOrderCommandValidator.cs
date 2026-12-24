@@ -1,14 +1,16 @@
 using FluentValidation;
+using Ordering.Domain.Models.Orders.Entities;
 
 namespace Ordering.ApplicationService.Features.Orders.Commands;
 
 /// <summary>
 /// Limits of a cancel (data-model.md §3, R11). The reason is measured after trimming, because that is what is stored: a long
-/// run of spaces is the same as no reason, not an error.
+/// run of spaces is the same as no reason, not an error. The order enforces the same limit itself (ADR-0011 Amendment 4); this
+/// validator is there so that an HTTP caller gets a 400 under "reason" instead of a 422.
 /// </summary>
 public sealed class CancelOrderCommandValidator : AbstractValidator<CancelOrderCommand>
 {
-    public const int MaxReasonLength = 500;
+    public const int MaxReasonLength = Order.MaxClosureReasonLength;
 
     /// <summary>The caller sends the expected version as the If-Match header, so its errors name the header.</summary>
     public const string ExpectedVersionField = "If-Match";

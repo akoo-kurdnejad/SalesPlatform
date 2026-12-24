@@ -21,6 +21,8 @@ internal sealed class OrderReadRow
 
     public long Version { get; init; }
 
+    public string? ClosureReason { get; init; }
+
     public required string ShippingCountry { get; init; }
 
     public required string ShippingProvince { get; init; }
