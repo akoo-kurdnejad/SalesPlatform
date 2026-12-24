@@ -45,6 +45,7 @@ internal static class OrdersEndpoints
     private const string MalformedCustomerId = "شناسه مشتری باید یک UUID معتبر باشد.";
     private const string MalformedPage = "شماره صفحه باید یک عدد صحیح باشد.";
     private const string MalformedPageSize = "اندازه صفحه باید یک عدد صحیح باشد.";
+    private const string MalformedIfMatch = "هدر If-Match باید یک ETag قوی از نسخه سفارش باشد، مثل \"3\".";
 
     public static IEndpointRouteBuilder MapOrdersEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -97,6 +98,7 @@ internal static class OrdersEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
@@ -112,13 +114,15 @@ internal static class OrdersEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         return endpoints;
     }
 
-    // No body is read. The ETag is the version after the confirm, also when it was a no-op.
+    // No body is read. If-Match is read from the headers, not bound, so a malformed one is a 400 under its name together with
+    // a malformed id (RequestFormat). The ETag is the version after the confirm, also when it was a no-op.
     private static async Task<Ok<OrderLifecycleResponse>> ConfirmOrderAsync(
         string id,
         ICommandBus commandBus,
@@ -127,17 +131,18 @@ internal static class OrdersEndpoints
     {
         var format = new RequestFormat();
         var orderId = format.ToGuid(id, IdParameter, MalformedOrderId);
+        var expectedVersion = format.ToExpectedVersion(httpContext.Request.Headers.IfMatch, OrderETag.IfMatchHeader, MalformedIfMatch);
         format.ThrowIfInvalid();
 
         var result = await commandBus.DispatchAsync<ConfirmOrderCommand, OrderLifecycleResultDTO>(
-            new ConfirmOrderCommand(orderId), cancellationToken);
+            new ConfirmOrderCommand(orderId, expectedVersion), cancellationToken);
 
         httpContext.Response.Headers.ETag = OrderETag.Format(result.Version);
         return TypedResults.Ok(OrderLifecycleResponse.From(result));
     }
 
-    // The body is optional: none, {} and a null reason all mean no reason (R11). The ETag is the version after the cancel,
-    // also when it was a no-op.
+    // The body is optional: none, {} and a null reason all mean no reason (R11). If-Match is read as in ConfirmOrderAsync.
+    // The ETag is the version after the cancel, also when it was a no-op.
     private static async Task<Ok<OrderLifecycleResponse>> CancelOrderAsync(
         string id,
         CancelOrderRequest? request,
@@ -147,10 +152,11 @@ internal static class OrdersEndpoints
     {
         var format = new RequestFormat();
         var orderId = format.ToGuid(id, IdParameter, MalformedOrderId);
+        var expectedVersion = format.ToExpectedVersion(httpContext.Request.Headers.IfMatch, OrderETag.IfMatchHeader, MalformedIfMatch);
         format.ThrowIfInvalid();
 
         var result = await commandBus.DispatchAsync<CancelOrderCommand, OrderLifecycleResultDTO>(
-            new CancelOrderCommand(orderId, request?.Reason), cancellationToken);
+            new CancelOrderCommand(orderId, request?.Reason, expectedVersion), cancellationToken);
 
         httpContext.Response.Headers.ETag = OrderETag.Format(result.Version);
         return TypedResults.Ok(OrderLifecycleResponse.From(result));

@@ -279,19 +279,19 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T066 [P] [US5] در `T.App/CancelOrderCommandValidatorTests.cs` و `T.App/ConfirmOrderCommandValidatorTests.cs`: مرزهای `data-model.md` `CancelOrderCommand.ExpectedVersion` و `ConfirmOrderCommand.ExpectedVersion`؛ `null` قبول است
-- [ ] T067 [P] [US5] `T.Api/Http/IfMatchTests.cs`، برای هر دو Endpoint:
+- [x] T066 [P] [US5] در `T.App/CancelOrderCommandValidatorTests.cs` و `T.App/ConfirmOrderCommandValidatorTests.cs`: مرزهای `data-model.md` `CancelOrderCommand.ExpectedVersion` و `ConfirmOrderCommand.ExpectedVersion`؛ `null` قبول است
+- [x] T067 [P] [US5] `T.Api/Http/IfMatchTests.cs`، برای هر دو Endpoint:
   - `"3"` → Command با `ExpectedVersion` برابر 3؛ بدون هدر → `null`
   - `W/"3"`، `*`، `"1", "2"`، دو هدر جدا، `3`، `"abc"`، `"0"`، `"01"`، عدد بزرگ‌تر از `long` و مقدار خالی → 400 زیر کلید `If-Match` با پیام فارسی، و Command فرستاده نمی‌شود
   - شناسه و `If-Match` هر دو بدقالب → هر دو خطا در یک پاسخ
-- [ ] T068 [P] [US5] در `T.Api/Http/OpenApiDocumentTests.cs`: هر دو عمل هدر اختیاری `If-Match` با الگوی قرارداد و پاسخ 412 دارند
-- [ ] T069 [P] [US5] `T.Int/OrdersApi/PreconditionTests.cs` (FR-017)، با Snapshot قبل و بعد:
+- [x] T068 [P] [US5] در `T.Api/Http/OpenApiDocumentTests.cs`: هر دو عمل هدر اختیاری `If-Match` با الگوی قرارداد و پاسخ 412 دارند
+- [x] T069 [P] [US5] `T.Int/OrdersApi/PreconditionTests.cs` (FR-017)، با Snapshot قبل و بعد:
   - نسخه درست → 200؛ بدون هدر روی سفارش تغییرکرده → لغو انجام می‌شود
   - سفارش Confirmed (نسخه 2)، لغو با `"1"` → 412، بدون هیچ اثر
   - سفارش Cancelled (نسخه 2)، لغو با `"1"` → 200، `ETag: "2"`، بدون رویداد دوم؛ همین برای تأیید
   - سفارش Cancelled (نسخه 2)، تأیید با `"2"` → 422، و با `"1"` → 412 (بررسی 5 قبل از 6)
   - قالب نادرست روی سفارشی که در وضعیت هدف است → 400
-- [ ] T070 [P] [US5] `T.Int/OrdersApi/ConcurrentLifecycleTests.cs` (SC-003، FR-015، R12) با `BlockingCommitInterceptor` و `LockWaits`:
+- [x] T070 [P] [US5] `T.Int/OrdersApi/ConcurrentLifecycleTests.cs` (SC-003، FR-015، R12) با `BlockingCommitInterceptor` و `LockWaits`:
   - 10 تکرار مستقل، نیمی با شروع لغو و نیمی با شروع تأیید: اولی 200، دومی 409 `concurrency-conflict`؛ وضعیت نهایی و تنها رویداد جدید با برنده می‌خوانند؛ خواندن بعدی وضعیت جدید را نشان می‌دهد
   - هر دو درخواست با `If-Match: "1"` → دومی **409**، نه 412
   - دو لغو هم‌زمان → یکی 200 و دیگری 409؛ تکرار آن → 200 بی‌اثر
@@ -301,12 +301,12 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### پیاده‌سازی
 
-- [ ] T071 [P] [US5] `ExpectedVersion` از نوع `long?` را به `App/Features/Orders/Commands/CancelOrderCommand.cs`، `App/Features/Orders/Commands/ConfirmOrderCommand.cs` و Validatorهای آن‌ها اضافه کن؛ قید طبق `data-model.md` `CancelOrderCommand.ExpectedVersion` و `ConfirmOrderCommand.ExpectedVersion`
-- [ ] T072 [US5] در `App/Features/Orders/Commands/CancelOrderCommandHandler.cs` و `App/Features/Orders/Commands/ConfirmOrderCommandHandler.cs`، بعد از بارگذاری و قبل از تغییر: اگر سفارش در وضعیت هدف نیست و `ExpectedVersion` با `order.Version` نمی‌خواند، `OrderVersionMismatchException` بده (ADR-0011 Amendment 3 بند 7)
-- [ ] T073 [P] [US5] خواندن `If-Match` را به `Api/Http/OrderETag.cs` اضافه کن: ثابت نام هدر و تبدیل با الگوی R4، با `\z` و نه `$` در انتهای الگو
-- [ ] T074 [US5] نام هدر را به `HeaderFields` در `Api/ErrorHandling/ValidationExceptionHandler.cs` اضافه کن و `If-Match` را در هر دو Endpoint در `Api/Endpoints/Orders/OrdersEndpoints.cs` به `ExpectedVersion` تبدیل کن؛ خطای آن با خطای شناسه در یک `ValidationException` جمع می‌شود (پیش‌نیاز: T071، T073)
-- [ ] T075 [US5] هدر `If-Match` را در `Api/OpenApi/OrderContractTransformer.cs` مستند و پاسخ 412 را به متادیتای دو Endpoint در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن (پیش‌نیاز: T074)
-- [ ] T076 [P] [US5] در `T.Int/Infrastructure/LockWaits.cs`، پیام شکست را عمومی کن؛ الان فقط از «idempotency key» می‌گوید
+- [x] T071 [P] [US5] `ExpectedVersion` از نوع `long?` را به `App/Features/Orders/Commands/CancelOrderCommand.cs`، `App/Features/Orders/Commands/ConfirmOrderCommand.cs` و Validatorهای آن‌ها اضافه کن؛ قید طبق `data-model.md` `CancelOrderCommand.ExpectedVersion` و `ConfirmOrderCommand.ExpectedVersion`
+- [x] T072 [US5] در `App/Features/Orders/Commands/CancelOrderCommandHandler.cs` و `App/Features/Orders/Commands/ConfirmOrderCommandHandler.cs`، بعد از بارگذاری و قبل از تغییر: اگر سفارش در وضعیت هدف نیست و `ExpectedVersion` با `order.Version` نمی‌خواند، `OrderVersionMismatchException` بده (ADR-0011 Amendment 3 بند 7)
+- [x] T073 [P] [US5] خواندن `If-Match` را به `Api/Http/OrderETag.cs` اضافه کن: ثابت نام هدر و تبدیل با الگوی R4، با `\z` و نه `$` در انتهای الگو
+- [x] T074 [US5] نام هدر را به `HeaderFields` در `Api/ErrorHandling/ValidationExceptionHandler.cs` اضافه کن و `If-Match` را در هر دو Endpoint در `Api/Endpoints/Orders/OrdersEndpoints.cs` به `ExpectedVersion` تبدیل کن؛ خطای آن با خطای شناسه در یک `ValidationException` جمع می‌شود (پیش‌نیاز: T071، T073)
+- [x] T075 [US5] هدر `If-Match` را در `Api/OpenApi/OrderContractTransformer.cs` مستند و پاسخ 412 را به متادیتای دو Endpoint در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن (پیش‌نیاز: T074)
+- [x] T076 [P] [US5] در `T.Int/Infrastructure/LockWaits.cs`، پیام شکست را عمومی کن؛ الان فقط از «idempotency key» می‌گوید
 
 **Checkpoint گروه 8**: کل Solution سبز؛ سه اجرای پشت‌سرهم T070 پایدار. Mutation check: حذف موقت `IsConcurrencyToken()` → T070 قرمز؛ جابه‌جایی بررسی وضعیت هدف و نسخه در Handler → T069 قرمز. فایل‌ها بعد از هر Mutation کامل برگردند و Build دوباره انجام شود. پیشنهاد Commit: `feat(ordering-api): optional If-Match on cancel and confirm, concurrency tests`
 

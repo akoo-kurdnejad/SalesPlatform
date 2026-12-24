@@ -81,7 +81,8 @@ public class OpenApiDocumentTests(OpenApiDocumentTests.DevelopmentFactory factor
         Assert.False(body.TryGetProperty("required", out var required) && required.GetBoolean());
         Assert.True(body.GetProperty("content").TryGetProperty("application/json", out _));
         AssertETag(operation);
-        AssertResponses(operation, "200", "400", "404", "409", "413", "422", "500");   // 412 and If-Match come with US5
+        AssertIfMatch(operation);
+        AssertResponses(operation, "200", "400", "404", "409", "412", "413", "422", "500");
     }
 
     [Fact]
@@ -93,7 +94,16 @@ public class OpenApiDocumentTests(OpenApiDocumentTests.DevelopmentFactory factor
         AssertOrderId(operation);
         Assert.False(operation.TryGetProperty("requestBody", out _));
         AssertETag(operation);
-        AssertResponses(operation, "200", "400", "404", "409", "422", "500");   // 412 and If-Match come with US5
+        AssertIfMatch(operation);
+        AssertResponses(operation, "200", "400", "404", "409", "412", "422", "500");
+    }
+
+    [Fact]
+    public async Task GetOrderById_has_no_If_Match_header()
+    {
+        var operation = await OperationAsync(factory.CreateClient(), "/api/orders/{id}", "get");
+
+        Assert.DoesNotContain(operation.GetProperty("parameters").EnumerateArray(), p => p.GetProperty("name").GetString() == "If-Match");
     }
 
     [Fact]
@@ -171,6 +181,19 @@ public class OpenApiDocumentTests(OpenApiDocumentTests.DevelopmentFactory factor
         var header = operation.GetProperty("responses").GetProperty("200").GetProperty("headers").GetProperty("ETag");
         Assert.True(header.GetProperty("required").GetBoolean());
         Assert.Equal(ETagPattern, header.GetProperty("schema").GetProperty("pattern").GetString());
+    }
+
+    /// <summary>US5, FR-017: an optional request header in the same strong-tag format as the ETag (contracts IfMatch).</summary>
+    private static void AssertIfMatch(JsonElement operation)
+    {
+        var header = Assert.Single(
+            operation.GetProperty("parameters").EnumerateArray(),
+            p => p.GetProperty("name").GetString() == "If-Match");
+        Assert.Equal("header", header.GetProperty("in").GetString());
+        AssertOptional(header);
+        Assert.Equal("string", header.GetProperty("schema").GetProperty("type").GetString());
+        Assert.Equal(ETagPattern, header.GetProperty("schema").GetProperty("pattern").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(header.GetProperty("description").GetString()));
     }
 
     private static void AssertResponses(JsonElement operation, params string[] codes) =>

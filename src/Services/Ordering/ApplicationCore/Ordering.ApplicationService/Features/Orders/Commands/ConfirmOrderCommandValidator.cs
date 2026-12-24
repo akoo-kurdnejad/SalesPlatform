@@ -13,5 +13,11 @@ public sealed class ConfirmOrderCommandValidator : AbstractValidator<ConfirmOrde
             .NotEmpty()
             .WithMessage("شناسه سفارش الزامی است.")
             .OverridePropertyName(IdField);
+
+        RuleFor(x => x.ExpectedVersion)
+            .GreaterThanOrEqualTo(1)
+            .When(x => x.ExpectedVersion is not null)
+            .WithMessage(CancelOrderCommandValidator.ExpectedVersionTooSmall)
+            .OverridePropertyName(CancelOrderCommandValidator.ExpectedVersionField);
     }
 }

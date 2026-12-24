@@ -10,6 +10,11 @@ public sealed class CancelOrderCommandValidator : AbstractValidator<CancelOrderC
 {
     public const int MaxReasonLength = 500;
 
+    /// <summary>The caller sends the expected version as the If-Match header, so its errors name the header.</summary>
+    public const string ExpectedVersionField = "If-Match";
+
+    internal const string ExpectedVersionTooSmall = "نسخه اعلام‌شده در If-Match باید حداقل 1 باشد.";
+
     // The caller sends the id as the route parameter "id", so errors name that instead of the command's property.
     private const string IdField = "Id";
 
@@ -23,5 +28,11 @@ public sealed class CancelOrderCommandValidator : AbstractValidator<CancelOrderC
         RuleFor(x => x.Reason)
             .Must(reason => reason is null || reason.Trim().Length <= MaxReasonLength)
             .WithMessage($"دلیل لغو حداکثر {MaxReasonLength} نویسه است.");
+
+        RuleFor(x => x.ExpectedVersion)
+            .GreaterThanOrEqualTo(1)
+            .When(x => x.ExpectedVersion is not null)
+            .WithMessage(ExpectedVersionTooSmall)
+            .OverridePropertyName(ExpectedVersionField);
     }
 }

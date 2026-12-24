@@ -11,7 +11,8 @@ namespace Ordering.WebApi.ErrorHandling;
 /// </summary>
 internal sealed class ValidationExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
 {
-    private static readonly HashSet<string> HeaderFields = [PlaceOrderCommandValidator.IdempotencyKeyField];
+    private static readonly HashSet<string> HeaderFields =
+        [PlaceOrderCommandValidator.IdempotencyKeyField, CancelOrderCommandValidator.ExpectedVersionField];
 
     public ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {

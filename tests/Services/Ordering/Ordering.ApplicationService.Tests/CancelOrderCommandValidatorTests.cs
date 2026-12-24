@@ -57,8 +57,35 @@ public class CancelOrderCommandValidatorTests
     [Fact]
     public void All_errors_come_in_one_result()
     {
-        var result = _validator.Validate(new CancelOrderCommand(Guid.Empty, new string('a', 501)));
+        var result = _validator.Validate(new CancelOrderCommand(Guid.Empty, new string('a', 501), ExpectedVersion: 0));
 
-        Assert.Equal([("Id", MissingId), ("Reason", ReasonTooLong)], result.Errors.Select(e => (e.PropertyName, e.ErrorMessage)));
+        Assert.Equal(
+            [("Id", MissingId), ("Reason", ReasonTooLong), ("If-Match", ExpectedVersionTooSmall)],
+            result.Errors.Select(e => (e.PropertyName, e.ErrorMessage)));
+    }
+
+    // ---- ExpectedVersion (US5, data-model.md §3): optional, at least 1 when sent ------------------------------------
+
+    private const string ExpectedVersionTooSmall = "نسخه اعلام‌شده در If-Match باید حداقل 1 باشد.";
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1L)]
+    [InlineData(2L)]
+    [InlineData(long.MaxValue)]
+    public void Expected_version_absent_or_at_least_1_passes(long? expectedVersion) =>
+        Assert.True(_validator.Validate(new CancelOrderCommand(Guid.NewGuid(), null, expectedVersion)).IsValid);
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(-1L)]
+    [InlineData(long.MinValue)]
+    public void Expected_version_below_1_is_reported_on_the_If_Match_header_in_Persian(long expectedVersion)
+    {
+        var result = _validator.Validate(new CancelOrderCommand(Guid.NewGuid(), null, expectedVersion));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("If-Match", error.PropertyName);   // the caller sent a header, not a property
+        Assert.Equal(ExpectedVersionTooSmall, error.ErrorMessage);
     }
 }

@@ -12,12 +12,15 @@ namespace Ordering.WebApi.OpenApi;
 /// <summary>
 /// Adds what the generator cannot infer for the endpoints of spec 002 (contracts/orders.openapi.yaml): the format of
 /// parameters that are bound as strings (see <see cref="RequestFormat"/>): the order id, and the customer id, page and page
-/// size of the order list with their limits; and the <c>ETag</c> response header.
+/// size of the order list with their limits; the <c>ETag</c> response header; and the optional <c>If-Match</c> request header
+/// of cancel and confirm.
 /// </summary>
 internal sealed class OrderContractTransformer : IOpenApiOperationTransformer
 {
     private static readonly HashSet<string> OperationsWithETag =
         [OrdersEndpoints.GetOrderByIdName, OrdersEndpoints.CancelOrderName, OrdersEndpoints.ConfirmOrderName];
+
+    private static readonly HashSet<string> OperationsWithIfMatch = [OrdersEndpoints.CancelOrderName, OrdersEndpoints.ConfirmOrderName];
 
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
@@ -32,6 +35,9 @@ internal sealed class OrderContractTransformer : IOpenApiOperationTransformer
 
         if (operation.OperationId is { } operationId && OperationsWithETag.Contains(operationId))
             AddETag(operation);
+
+        if (operation.OperationId is { } changeId && OperationsWithIfMatch.Contains(changeId))
+            AddIfMatch(operation);
 
         if (operation.OperationId == OrdersEndpoints.GetCustomerOrdersName)
             DescribeListParameters(operation);
@@ -76,6 +82,31 @@ internal sealed class OrderContractTransformer : IOpenApiOperationTransformer
         Maximum = maximum?.ToString(CultureInfo.InvariantCulture),
         Default = JsonValue.Create(@default)
     };
+
+    /// <summary>
+    /// The header is read from the request, not bound (see <see cref="RequestFormat"/>), so the generator does not see it.
+    /// Same format as the ETag the caller got (contracts IfMatch).
+    /// </summary>
+    private static void AddIfMatch(OpenApiOperation operation)
+    {
+        operation.Parameters ??= new List<IOpenApiParameter>();
+        operation.Parameters.Add(new OpenApiParameter
+        {
+            Name = OrderETag.IfMatchHeader,
+            In = ParameterLocation.Header,
+            Required = false,
+            Description =
+                "اختیاری: ETag نسخه‌ای که فراخواننده دیده است. فقط یک برچسب قوی؛ برچسب ضعیف (W/)، ستاره و فهرست 400 می‌گیرند. " +
+                "اگر سفارش از قبل در وضعیت هدف باشد، مقدار آن نادیده گرفته می‌شود و پاسخ 200 بی‌اثر است؛ پس تکرار همان درخواست امن است. " +
+                "اگر سفارش از آن نسخه تغییر کرده و در وضعیت هدف نیست، 412. قالب نادرست در هر حال 400 می‌گیرد.",
+            Schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Pattern = OrderETag.Pattern,
+                Examples = [JsonValue.Create(OrderETag.Format(1))]
+            }
+        });
+    }
 
     private static void AddETag(OpenApiOperation operation)
     {
