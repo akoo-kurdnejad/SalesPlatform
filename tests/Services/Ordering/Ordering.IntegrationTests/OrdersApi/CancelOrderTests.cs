@@ -73,6 +73,7 @@ public class CancelOrderTests(PostgresFixture fixture) : PostgresTestBase(fixtur
         Assert.Equal(after.Version, etagVersion);   // the result is read after the commit
         Assert.Equal(before.Outbox.Count + 1, after.Outbox.Count);
         Assert.Equal("Customer changed their mind.", Reason(Assert.Single(CancelEvents(after))));
+        Assert.Equal("Customer changed their mind.", after.ClosureReason);   // on the order too (ADR-0011 Amendment 4)
     }
 
     [Fact]
@@ -89,6 +90,7 @@ public class CancelOrderTests(PostgresFixture fixture) : PostgresTestBase(fixtur
         Assert.Equal(OrderStatus.Cancelled, after.Status);
         Assert.Equal(before.Outbox.Count + 1, after.Outbox.Count);
         Assert.Null(Reason(Assert.Single(CancelEvents(after))));
+        Assert.Null(after.ClosureReason);
     }
 
     [Theory]
@@ -102,7 +104,9 @@ public class CancelOrderTests(PostgresFixture fixture) : PostgresTestBase(fixtur
         using var response = await CancelAsync(Factory.CreateClient(), $"{id}", json);
 
         await AssertCancelledAsync(response, id);
-        Assert.Equal(stored, Reason(Assert.Single(CancelEvents(await SnapshotAsync(Factory, id)))));
+        var after = await SnapshotAsync(Factory, id);
+        Assert.Equal(stored, Reason(Assert.Single(CancelEvents(after))));
+        Assert.Equal(stored, after.ClosureReason);
     }
 
     [Fact]
@@ -120,6 +124,7 @@ public class CancelOrderTests(PostgresFixture fixture) : PostgresTestBase(fixtur
         Assert.Equal(firstVersion, await AssertCancelledAsync(second, id));
         await AssertUnchangedAsync(Factory, id, before);
         Assert.Equal("first", Reason(Assert.Single(CancelEvents(before))));
+        Assert.Equal("first", before.ClosureReason);
     }
 
     // ---- failures leave everything as it was (FR-014) ------------------------------------------------------------

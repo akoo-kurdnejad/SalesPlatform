@@ -15,6 +15,10 @@ Container registration test for new handlers: `application.md`.
 - Testcontainers tries several Docker endpoints (`DOCKER_HOST`, Docker Desktop pipe, …) and uses the first that works, so a wrong `DOCKER_HOST` alone does not reproduce "no Docker".
 - Dev, tests and `deploy/docker-compose.yml` all use `postgres:17-alpine`; keep them on the same major version.
 
+## Migration tests (data migrations)
+- In `Ordering.IntegrationTests/MigrationTests`, **not** in a folder named `Migrations`: `.editorconfig` marks `**/Migrations/*.cs` as generated code, which turns off nullable analysis.
+- Pattern (`ClosureReasonBackfillTests`): write the data through the real write path in the shared database, create a throwaway database in the same container, migrate it to the previous migration with `IMigrator`, copy the rows over with `COPY` (only the columns the old schema has), migrate to the new one and assert. Drop the database at the end. Also run the backfill again and Down/Up.
+
 ## Concurrency and failure tests
 - `Task.WhenAll` alone does not prove a conflict path: one request may commit before the others start. Make it deterministic (example: `ConcurrentRequestsTests`):
   - hold the first commit with `BlockingCommitInterceptor`;

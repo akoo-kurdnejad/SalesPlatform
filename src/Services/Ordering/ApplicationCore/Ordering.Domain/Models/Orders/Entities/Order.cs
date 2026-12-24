@@ -67,6 +67,17 @@ namespace Ordering.Domain.Models.Orders.Entities
         /// </summary>
         public long Version { get; private set; }
 
+        /// <summary>
+        /// Longest closure reason, counted after trimming (ADR-0011 Amendment 4). The column has the same length.
+        /// </summary>
+        public const int MaxClosureReasonLength = 500;
+
+        /// <summary>
+        /// دلیل لغو یا رد سفارش؛ نوع آن از <see cref="Status"/> معلوم است. فقط در گذار واقعی به Cancelled یا Rejected ثبت می‌شود
+        /// (ADR-0011 Amendment 4).
+        /// </summary>
+        public string? ClosureReason { get; private set; }
+
         private OrderState? _state;
         private OrderState State => _state ??= OrderState.From(Status);
 
@@ -170,18 +181,27 @@ namespace Ordering.Domain.Models.Orders.Entities
 
         public void Cancel(string? reason = null)
         {
+            var closureReason = NormalizeClosureReason(reason);
             var previousStatus = Status;
-            State.Cancel(this, reason);
+            State.Cancel(this, closureReason);
             if (Status != previousStatus && Status == OrderStatus.Cancelled)
-                RaiseDomainEvent(new OrderCancelledDomainEvent(Id, CustomerId, reason));
+            {
+                // Only a real transition records the reason: a repeated cancel keeps the first one (Amendment 3).
+                ClosureReason = closureReason;
+                RaiseDomainEvent(new OrderCancelledDomainEvent(Id, CustomerId, closureReason));
+            }
         }
 
         public void Reject(string? reason = null)
         {
+            var closureReason = NormalizeClosureReason(reason);
             var previousStatus = Status;
-            State.Reject(this, reason);
+            State.Reject(this, closureReason);
             if (Status != previousStatus && Status == OrderStatus.Rejected)
-                RaiseDomainEvent(new OrderRejectedDomainEvent(Id, CustomerId, reason));
+            {
+                ClosureReason = closureReason;
+                RaiseDomainEvent(new OrderRejectedDomainEvent(Id, CustomerId, closureReason));
+            }
         }
 
         internal void SetState(OrderState newState)
@@ -205,6 +225,22 @@ namespace Ordering.Domain.Models.Orders.Entities
         #endregion Behavior
 
         #region BusinessRules
+        /// <summary>
+        /// Trimmed; empty or only whitespace means no reason. Checked before the state, so a caller without a validator (the
+        /// saga's Reject) is held to the same limit as the cancel endpoint (ADR-0011 Amendment 4).
+        /// </summary>
+        private static string? NormalizeClosureReason(string? reason)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                return null;
+
+            var trimmed = reason.Trim();
+            if (trimmed.Length > MaxClosureReasonLength)
+                throw new DomainException($"Closure reason must be at most {MaxClosureReasonLength} characters.");
+
+            return trimmed;
+        }
+
         private static void EnsureSingleCurrency(IEnumerable<OrderItem> items)
         {
             var itemList = items.ToList();

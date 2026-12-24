@@ -10,12 +10,13 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
 ## Current state
 - Only the **Ordering** bounded context exists: Domain, Application, EF Core persistence (with Outbox/Inbox and idempotency tables) and five internal endpoints, all without authentication and with ProblemDetails errors:
   - `POST /api/orders`: place an order (price and name come from the caller), requires an `Idempotency-Key` header.
-  - `GET /api/orders/{id}`: one order with an `ETag` (its version); `GET /api/orders?customerId=&page=&pageSize=`: a customer's orders, newest first.
+  - `GET /api/orders/{id}`: one order with an `ETag` (its version) and its `closureReason` (null without one); `GET /api/orders?customerId=&page=&pageSize=`: a customer's orders, newest first.
   - `POST /api/orders/{id}/cancel` (optional reason) and `POST /api/orders/{id}/confirm`: repeating either is a no-op; optional `If-Match` (412 on another version).
 - Query side: `IQueryBus` (`AutofacQueryBus`) with a validation decorator; query handlers in `Ordering.DataAccess/Queries` read flat read rows, never the aggregate (ADR-0006).
 - No message broker yet. Next: phase 1 / T6 (`docs/plans/phase-1.md`).
 - **Spec 001 (`specs/001-place-order-api/`, phase 1 T3+T4) is implemented.** Design: ADR-0013, ADR-0017 (with Amendment 1: 413) and ADR-0011 Amendment 2; HTTP contract: its `contracts/`.
 - **Spec 002 (`specs/002-order-queries-lifecycle/`, phase 1 T5) is implemented.** Design: ADR-0006, ADR-0011 Amendment 3 (a transition to the current status is a no-op) and ADR-0017 Amendment 2 (404, 412); HTTP contract: its `contracts/`.
+- **The cancel or reject reason is stored on the order** (`Order.ClosureReason`, ADR-0011 Amendment 4); migration `AddOrderClosureReason` backfills it from the outbox. Not yet applied to the local database.
 
 ## Open items
 - `OrderStatus` has StockReserved/AwaitingPayment/PaymentSuccess/PaymentFailed/StockFailed but no `OrderState` classes; such orders load and are readable, but any behaviour throws `UnsupportedOrderStatusException` (→ 500). Add states before the saga writes these statuses.

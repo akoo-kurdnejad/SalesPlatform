@@ -13,6 +13,13 @@ public class CancelOrderCommandValidatorTests
     [Fact]
     public void Reason_limit_is_500() => Assert.Equal(500, CancelOrderCommandValidator.MaxReasonLength);
 
+    [Fact]
+    public void Reason_limit_is_the_one_the_order_enforces()
+    {
+        // ADR-0011 Amendment 4: the validator answers 400 before the aggregate would refuse the same reason with 422.
+        Assert.Equal(Ordering.Domain.Models.Orders.Entities.Order.MaxClosureReasonLength, CancelOrderCommandValidator.MaxReasonLength);
+    }
+
     public static TheoryData<string?> AcceptedReasons => new()
     {
         null,

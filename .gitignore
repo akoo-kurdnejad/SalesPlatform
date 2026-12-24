@@ -369,3 +369,5 @@ deploy/.env
 CLAUDE.local.md
 # Test output
 TestResults/
+# Personal Claude Code settings and permissions (shared ones live in .claude/settings.json).
+.claude/settings.local.json

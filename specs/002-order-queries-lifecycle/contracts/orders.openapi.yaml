@@ -16,6 +16,8 @@
 # - CancelOrderRequest lists reason as required and has no maxLength: the generator marks every constructor parameter
 #   of the record required. At runtime the body, {} and {"reason": null} are all accepted, and the 500-character limit
 #   is the validator's (400 under reason). This document is the contract.
+# - OrderDetails.closureReason (added 2026-12-24, ADR-0011 Amendment 4) is generated as required, `type: [null, string]`
+#   and `maxLength: 500`, as here.
 openapi: 3.1.0
 info:
   title: Ordering API (internal)
@@ -222,7 +224,7 @@ components:
         createdAt: { type: string, format: date-time }
     OrderDetails:
       type: object
-      required: [orderId, customerId, status, createdAt, totalAmount, currency, shippingAddress, billingAddress, items]
+      required: [orderId, customerId, status, createdAt, totalAmount, currency, shippingAddress, billingAddress, items, closureReason]
       properties:
         orderId: { type: string, format: uuid }
         customerId: { type: string, format: uuid }
@@ -235,6 +237,12 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/OrderItem' }
+        closureReason:
+          type: [string, 'null']
+          maxLength: 500
+          description: >-
+            دلیل لغو یا رد، بدون فاصله ابتدا و انتها؛ نوع آن از status معلوم است. همیشه نوشته می‌شود: null یعنی بدون دلیل یا سفارش
+            لغو یا رد نشده است. در لغو تکراری دلیل اول می‌ماند (ADR-0011 Amendment 4). فهرست سفارش‌ها این فیلد را ندارد.
     OrderItem:
       type: object
       required: [productId, productVariantId, productName, unitPrice, currency, quantity, lineTotal]

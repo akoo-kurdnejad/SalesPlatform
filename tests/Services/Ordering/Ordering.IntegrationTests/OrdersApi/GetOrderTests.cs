@@ -47,6 +47,7 @@ public class GetOrderTests(PostgresFixture fixture) : PostgresTestBase(fixture)
         Assert.Equal("IRR", body.GetProperty("currency").GetString());
         Assert.Equal(["Iran", "Fars", "Shiraz", "Zand Blvd.", "7134567890"], AddressFields(body, "shippingAddress"));
         Assert.Equal(["Turkey", "Marmara", "Istanbul", "Istiklal Cd.", "34430"], AddressFields(body, "billingAddress"));
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("closureReason").ValueKind);   // always written, null without a reason
 
         // Items come in the order of their ids; PostgreSQL compares a uuid like its text form.
         var expectedItems = order.Items.OrderBy(i => i.Id.Value.ToString(), StringComparer.Ordinal).ToList();
@@ -66,6 +67,37 @@ public class GetOrderTests(PostgresFixture fixture) : PostgresTestBase(fixture)
         Assert.Equal(
             body.GetProperty("totalAmount").GetDecimal(),
             actualItems.Sum(i => i.GetProperty("lineTotal").GetDecimal()));
+    }
+
+    [Fact]
+    public async Task Reason_of_a_cancel_over_HTTP_is_returned_with_the_order()
+    {
+        var id = await StoreAsync(Factory, NewOrder());
+        var client = Factory.CreateClient();
+        using var cancelled = await CancelAsync(client, $"{id}", """{"reason":"  Customer changed their mind. "}""");
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+
+        using var response = await GetOrderAsync(client, $"{id}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await JsonAsync(response);
+        Assert.Equal("Cancelled", body.GetProperty("status").GetString());
+        Assert.Equal("Customer changed their mind.", body.GetProperty("closureReason").GetString());
+    }
+
+    [Fact]
+    public async Task Reason_of_a_reject_is_stored_and_returned_with_the_order()
+    {
+        // Reject has no endpoint yet (the saga will call it, phase 4): through the domain and the real write model.
+        var order = NewOrder();
+        order.Reject(" Out of stock ");
+        var id = await StoreAsync(Factory, order);
+
+        using var response = await GetOrderAsync(Factory.CreateClient(), $"{id}");
+
+        var body = await JsonAsync(response);
+        Assert.Equal("Rejected", body.GetProperty("status").GetString());
+        Assert.Equal("Out of stock", body.GetProperty("closureReason").GetString());
     }
 
     private static string[] AddressFields(JsonElement body, string name)

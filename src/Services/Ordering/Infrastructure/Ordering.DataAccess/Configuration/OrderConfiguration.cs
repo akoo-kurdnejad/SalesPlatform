@@ -38,6 +38,12 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
                .IsConcurrencyToken()
                .IsRequired();
 
+        // Reason of a cancel or reject (ADR-0011 Amendment 4); nullable from the domain's annotation. The aggregate trims it and
+        // enforces the same length, so the database limit is never the one that refuses a reason.
+        builder.Property(o => o.ClosureReason)
+               .HasColumnName("ClosureReason")
+               .HasMaxLength(Order.MaxClosureReasonLength);
+
         // Money به صورت ComplexProperty / Owned
         builder.OwnsOne(o => o.TotalAmount, money =>
         {

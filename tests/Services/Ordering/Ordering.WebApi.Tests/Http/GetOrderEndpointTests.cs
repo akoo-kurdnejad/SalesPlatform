@@ -24,7 +24,7 @@ public class GetOrderEndpointTests(ApiTestFactory factory) : IClassFixture<ApiTe
             {
               "orderId": "3f1c2b9e-6a1d-4c39-9f1e-2d7a5b8c0e11",
               "customerId": "7d1f3a52-2c4e-4b8a-9d36-0f5e1c2b3a4d",
-              "status": "Confirmed",
+              "status": "Cancelled",
               "createdAt": "2026-12-17T08:30:15+00:00",
               "totalAmount": 2801,
               "currency": "IRR",
@@ -35,7 +35,8 @@ public class GetOrderEndpointTests(ApiTestFactory factory) : IClassFixture<ApiTe
                   "productName": "Keyboard", "unitPrice": 1250.50, "currency": "IRR", "quantity": 2, "lineTotal": 2501 },
                 { "productId": "33333333-3333-3333-3333-333333333333", "productVariantId": "44444444-4444-4444-4444-444444444444",
                   "productName": "Mouse", "unitPrice": 100, "currency": "IRR", "quantity": 3, "lineTotal": 300 }
-              ]
+              ],
+              "closureReason": "Customer changed their mind."
             }
             """);
         var body = await response.Content.ReadAsStringAsync();

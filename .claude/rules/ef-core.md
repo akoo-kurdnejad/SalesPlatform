@@ -16,6 +16,12 @@ Why: [ADR-0008](../../docs/adr/0008-postgresql-efcore-database-per-service.md), 
 - **A column change touches both models in the same change:** the write configuration and the read row with its configuration. `ReadRowModelTests` (DataAccess.Tests) compares them, and `has-pending-model-changes` must stay empty: a change there means a read row is mapped wrong.
 - Read with `AsNoTracking()` and `Select` straight into the DTO, in one SQL command where the result must be consistent (details and its ETag).
 
+## Data migrations (backfill)
+- A backfill the model cannot express is hand-written SQL in the generated migration (`migrationBuilder.Sql`), kept as a `public const` on the migration class so a test can run it again. Example: `AddOrderClosureReason.BackfillSql`.
+- It must be safe to run twice (write only empty columns) and must not touch `Version`: raw SQL bypasses `AggregateVersionInterceptor`, and moving existing data is no change to the order.
+- It runs in the migration's transaction, after any `ALTER TABLE`, so the table stays locked until it ends: keep it a single set-based statement and say so in the review.
+- Test it on real data shapes: `Ordering.IntegrationTests/MigrationTests` (see `tests.md`).
+
 ## Optimistic concurrency
 - `Order.Version` (`long`) is an EF concurrency token. Any new aggregate root gets the same treatment by having a `long Version` property configured with `IsConcurrencyToken()`.
 - `AggregateVersionInterceptor` bumps the root's `Version` whenever any entity of the aggregate changes (root, item, owned type), walking foreign keys up to the `IAggregateRoot`; new aggregates get `Version = 1`.

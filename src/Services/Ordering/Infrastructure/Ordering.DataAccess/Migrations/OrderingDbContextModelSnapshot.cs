@@ -209,6 +209,10 @@ namespace Ordering.DataAccess.Migrations
                         .HasColumnType("character varying(250)")
                         .HasColumnName("Billing_Street");
 
+                    b.Property<string>("ClosureReason")
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("ClosureReason");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("CreatedAt");
@@ -272,6 +276,11 @@ namespace Ordering.DataAccess.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("Id");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("ClosureReason");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

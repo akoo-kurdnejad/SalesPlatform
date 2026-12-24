@@ -25,13 +25,10 @@ public sealed class CancelOrderCommandHandler(IOrderRepository orderRepository, 
             ?? throw new OrderNotFoundException(command.OrderId);
 
         OrderPrecondition.ThrowIfVersionMismatch(order, OrderStatus.Cancelled, command.ExpectedVersion);
-        order.Cancel(Normalize(command.Reason));
+        order.Cancel(command.Reason);   // the order trims the reason and treats a blank one as none (ADR-0011 Amendment 4)
         await unitOfWork.CommitAsync(cancellationToken);
 
         // After the commit: the version is the stored one, bumped by the save or unchanged by a no-op.
         return new OrderLifecycleResultDTO(order.Id.Value, order.Status.ToString(), order.Version);
     }
-
-    /// <summary>Trimmed; empty or only whitespace means no reason (R11).</summary>
-    private static string? Normalize(string? reason) => string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
 }

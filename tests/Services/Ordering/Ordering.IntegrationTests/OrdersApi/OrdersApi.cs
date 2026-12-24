@@ -121,15 +121,18 @@ internal static class OrdersApi
 
     // ---- what is stored ------------------------------------------------------------------------------------------
 
-    /// <summary>Status and version of the order plus <b>all</b> outbox rows, read in a fresh scope.</summary>
+    /// <summary>Status, version and closure reason of the order plus <b>all</b> outbox rows, read in a fresh scope.</summary>
     public static async Task<OrderSnapshot> SnapshotAsync(OrderingApiFactory factory, Guid orderId)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<OrderingDbContext>();
         var id = new OrderId(orderId);
-        var order = await db.Orders.AsNoTracking().Where(o => o.Id == id).Select(o => new { o.Status, o.Version }).SingleAsync();
+        var order = await db.Orders.AsNoTracking()
+            .Where(o => o.Id == id)
+            .Select(o => new { o.Status, o.Version, o.ClosureReason })
+            .SingleAsync();
         var outbox = await db.OutboxMessages.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
-        return new OrderSnapshot(order.Status, order.Version, outbox);
+        return new OrderSnapshot(order.Status, order.Version, order.ClosureReason, outbox);
     }
 
     /// <summary>The order and the outbox are exactly as in <paramref name="before"/>.</summary>
@@ -138,9 +141,10 @@ internal static class OrdersApi
         var after = await SnapshotAsync(factory, orderId);
         Assert.Equal(before.Status, after.Status);
         Assert.Equal(before.Version, after.Version);
+        Assert.Equal(before.ClosureReason, after.ClosureReason);
         Assert.Equal(before.Outbox, after.Outbox);   // OutboxMessage is a record: compares every column
     }
 }
 
 /// <summary>Compare two of them with <see cref="OrdersApi.AssertUnchangedAsync"/>; record equality would compare the list by reference.</summary>
-internal sealed record OrderSnapshot(OrderStatus Status, long Version, IReadOnlyList<OutboxMessage> Outbox);
+internal sealed record OrderSnapshot(OrderStatus Status, long Version, string? ClosureReason, IReadOnlyList<OutboxMessage> Outbox);

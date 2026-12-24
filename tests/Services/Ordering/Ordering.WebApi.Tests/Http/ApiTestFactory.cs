@@ -46,7 +46,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     public static readonly OrderDetailsDTO StoredOrder = new(
         PlacedOrderId,
         Guid.Parse("7d1f3a52-2c4e-4b8a-9d36-0f5e1c2b3a4d"),
-        "Confirmed",
+        "Cancelled",
         new DateTimeOffset(2026, 12, 17, 8, 30, 15, TimeSpan.Zero),
         2801m,
         "IRR",
@@ -60,6 +60,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 Guid.Parse("33333333-3333-3333-3333-333333333333"), Guid.Parse("44444444-4444-4444-4444-444444444444"),
                 "Mouse", 100m, "IRR", 3, 300m)
         ],
+        ClosureReason: "Customer changed their mind.",
         Version: 7);
 
     /// <summary>Version in the result of every cancel or confirm; becomes the ETag of the response.</summary>

@@ -1,4 +1,5 @@
 using Framework.Domain.Entities;
+using Framework.Domain.Events;
 using Ordering.Domain.Models.Orders.DomainEvents;
 using Ordering.Domain.Models.Orders.Entities;
 using Ordering.Domain.Models.Orders.Enums;
@@ -187,13 +188,15 @@ public class OrderTests
     [Fact]
     public void Cancelling_a_cancelled_order_again_is_a_no_op_and_keeps_the_first_reason()
     {
-        // ADR-0011 Amendment 3: a repeated cancel succeeds without a second event; the reason lives only in the event.
+        // ADR-0011 Amendment 3: a repeated cancel succeeds without a second event; the first reason stays on the order
+        // (Amendment 4) and in its event.
         var order = OrderMother.PendingOrder();
         order.Cancel("first reason");
 
         order.Cancel("second reason");
 
         Assert.Equal(OrderStatus.Cancelled, order.Status);
+        Assert.Equal("first reason", order.ClosureReason);
         var cancelled = Assert.Single(((IAggregateRoot)order).DomainEvents.OfType<OrderCancelledDomainEvent>());
         Assert.Equal("first reason", cancelled.reason);
     }
@@ -233,6 +236,146 @@ public class OrderTests
         var order = OrderMother.PendingOrder();
 
         Assert.Equal(0, order.Version);
+    }
+}
+
+/// <summary>
+/// The reason of a cancel or a reject is kept on the order (ADR-0011 Amendment 4): normalised and capped by the aggregate
+/// itself, so a caller without a validator (the saga's Reject) is held to the same rule.
+/// </summary>
+public class OrderClosureReasonTests
+{
+    private static IEnumerable<IDomainEvent> Events(Order order) => ((IAggregateRoot)order).DomainEvents;
+
+    [Fact]
+    public void New_order_has_no_closure_reason()
+    {
+        Assert.Null(OrderMother.PendingOrder().ClosureReason);
+    }
+
+    [Fact]
+    public void Limit_is_500_characters()
+    {
+        Assert.Equal(500, Order.MaxClosureReasonLength);
+    }
+
+    [Theory]
+    [InlineData("customer request", "customer request")]
+    [InlineData("  Wrong size \t\n", "Wrong size")]
+    [InlineData("", null)]
+    [InlineData("   \t ", null)]
+    [InlineData(null, null)]
+    public void Cancel_stores_the_trimmed_reason_and_blank_means_none(string? reason, string? stored)
+    {
+        var order = OrderMother.PendingOrder();
+
+        order.Cancel(reason);
+
+        Assert.Equal(stored, order.ClosureReason);
+        Assert.Equal(stored, Assert.Single(Events(order).OfType<OrderCancelledDomainEvent>()).reason);
+    }
+
+    [Theory]
+    [InlineData("out of stock", "out of stock")]
+    [InlineData("  payment declined  ", "payment declined")]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    public void Reject_stores_the_trimmed_reason_and_blank_means_none(string? reason, string? stored)
+    {
+        var order = OrderMother.PendingOrder();
+
+        order.Reject(reason);
+
+        Assert.Equal(stored, order.ClosureReason);
+        Assert.Equal(stored, Assert.Single(Events(order).OfType<OrderRejectedDomainEvent>()).Reason);
+    }
+
+    [Fact]
+    public void Cancelling_a_confirmed_order_stores_the_reason()
+    {
+        var order = OrderMother.Materialized(OrderStatus.Confirmed);
+
+        order.Cancel("changed my mind");
+
+        Assert.Equal("changed my mind", order.ClosureReason);
+    }
+
+    [Fact]
+    public void Reason_of_exactly_500_characters_after_trimming_is_kept()
+    {
+        var reason = new string('a', 500);
+        var order = OrderMother.PendingOrder();
+
+        order.Cancel("  " + reason + "  ");
+
+        Assert.Equal(reason, order.ClosureReason);
+    }
+
+    public static TheoryData<string> TooLong => new() { "cancel", "reject" };
+
+    [Theory]
+    [MemberData(nameof(TooLong))]
+    public void Reason_longer_than_500_characters_is_refused_and_changes_nothing(string operation)
+    {
+        var order = OrderMother.PendingOrder();
+        ((IAggregateRoot)order).ClearDomainEvents();
+        var reason = new string('a', 501);
+
+        var ex = Assert.Throws<OrderingDomainException>(() =>
+        {
+            if (operation == "cancel") order.Cancel(reason);
+            else order.Reject(reason);
+        });
+
+        Assert.Contains("500", ex.Message);
+        Assert.Equal(OrderStatus.Pending, order.Status);
+        Assert.Null(order.ClosureReason);
+        Assert.Empty(Events(order));
+    }
+
+    [Fact]
+    public void Repeated_cancel_keeps_the_first_reason_also_when_the_first_had_none()
+    {
+        var order = OrderMother.PendingOrder();
+        order.Cancel();
+
+        order.Cancel("later reason");
+
+        Assert.Null(order.ClosureReason);
+        Assert.Single(Events(order).OfType<OrderCancelledDomainEvent>());
+    }
+
+    [Fact]
+    public void Repeated_cancel_of_a_loaded_order_keeps_the_stored_reason()
+    {
+        var order = OrderMother.Materialized(OrderStatus.Pending);
+        order.Cancel("first");
+        ((IAggregateRoot)order).ClearDomainEvents();   // as after the save
+
+        order.Cancel("second");
+
+        Assert.Equal("first", order.ClosureReason);
+        Assert.Empty(Events(order));
+    }
+
+    [Fact]
+    public void Refused_transition_stores_no_reason()
+    {
+        var order = OrderMother.Materialized(OrderStatus.Shipped);
+
+        Assert.Throws<OrderingDomainException>(() => order.Cancel("too late"));
+
+        Assert.Null(order.ClosureReason);
+    }
+
+    [Fact]
+    public void Confirming_stores_no_reason()
+    {
+        var order = OrderMother.PendingOrder();
+
+        order.Confirm();
+
+        Assert.Null(order.ClosureReason);
     }
 }
 
