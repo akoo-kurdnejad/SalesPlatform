@@ -156,6 +156,24 @@ public class OpenApiDocumentTests(OpenApiDocumentTests.DevelopmentFactory factor
         Assert.Equal(@default, schema.GetProperty("default").GetInt32());
     }
 
+    [Fact]
+    public async Task Order_details_always_carry_a_nullable_closure_reason_and_the_list_does_not()
+    {
+        // ADR-0011 Amendment 4: the field is always written (null without a reason), so it is required but nullable.
+        using var response = await factory.CreateClient().GetAsync("/openapi/v1.json");
+        response.EnsureSuccessStatusCode();
+        var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        var schemas = document.GetProperty("components").GetProperty("schemas");
+
+        var details = schemas.GetProperty("OrderDetailsResponse");
+        Assert.Contains("closureReason", details.GetProperty("required").EnumerateArray().Select(r => r.GetString()));
+        var reason = details.GetProperty("properties").GetProperty("closureReason");
+        Assert.Equal(["null", "string"], reason.GetProperty("type").EnumerateArray().Select(t => t.GetString()!).Order(StringComparer.Ordinal));
+        Assert.Equal(500, reason.GetProperty("maxLength").GetInt32());
+
+        Assert.False(schemas.GetProperty("OrderSummaryResponse").GetProperty("properties").TryGetProperty("closureReason", out _));
+    }
+
     /// <summary>FR-020: marked internal, and the description says that there is no authentication.</summary>
     private static void AssertInternal(JsonElement operation, string operationId)
     {

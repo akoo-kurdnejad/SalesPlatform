@@ -39,6 +39,7 @@ public sealed class GetOrderByIdQueryHandler(OrderingDbContext context) : IQuery
                         i.Quantity,
                         i.UnitPriceAmount * i.Quantity))   // same rule as OrderItem.TotalPrice
                     .ToList(),
+                o.ClosureReason,
                 o.Version))
             .AsSingleQuery()
             .SingleOrDefaultAsync(cancellationToken);
