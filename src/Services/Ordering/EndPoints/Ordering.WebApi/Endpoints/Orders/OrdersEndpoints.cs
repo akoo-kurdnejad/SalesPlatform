@@ -22,6 +22,7 @@ internal static class OrdersEndpoints
     public const string GetOrderByIdName = "GetOrderById";
     public const string GetCustomerOrdersName = "GetCustomerOrders";
     public const string CancelOrderName = "CancelOrder";
+    public const string ConfirmOrderName = "ConfirmOrder";
 
     /// <summary>Query string parameters of the customer order list; also the keys of their errors.</summary>
     public const string CustomerIdParameter = "customerId";
@@ -100,7 +101,39 @@ internal static class OrdersEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
+        orders.MapPost("/{id}/confirm", ConfirmOrderAsync)
+            .WithName(ConfirmOrderName)
+            .WithSummary("Confirm a pending order (internal callers only)")
+            .WithDescription(
+                "داخلی و بدون احراز هویت: هر فراخواننده‌ای هر سفارشی را تأیید می‌کند. نباید از طریق Gateway در دسترس کلاینت عمومی قرار گیرد. " +
+                "فقط از Pending مجاز است. تأیید سفارش تأییدشده موفقیت بی‌اثر است: بدون رویداد دوم. " +
+                "Idempotency-Key لازم نیست. بدنه ندارد.")
+            .WithMetadata(new InternalEndpointAttribute())
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
         return endpoints;
+    }
+
+    // No body is read. The ETag is the version after the confirm, also when it was a no-op.
+    private static async Task<Ok<OrderLifecycleResponse>> ConfirmOrderAsync(
+        string id,
+        ICommandBus commandBus,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var format = new RequestFormat();
+        var orderId = format.ToGuid(id, IdParameter, MalformedOrderId);
+        format.ThrowIfInvalid();
+
+        var result = await commandBus.DispatchAsync<ConfirmOrderCommand, OrderLifecycleResultDTO>(
+            new ConfirmOrderCommand(orderId), cancellationToken);
+
+        httpContext.Response.Headers.ETag = OrderETag.Format(result.Version);
+        return TypedResults.Ok(OrderLifecycleResponse.From(result));
     }
 
     // The body is optional: none, {} and a null reason all mean no reason (R11). The ETag is the version after the cancel,

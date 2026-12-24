@@ -250,12 +250,12 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T057 [P] [US4] در `T.Domain/Orders/OrderTests.cs`: `Confirmed_order_cannot_be_confirmed_again` را با نام و انتظار جدید بازنویسی کن (بدون Exception و بدون رویداد دوم) و ردیف `(Confirmed, Confirm)` در `Transitions` را `Confirmed` بگذار
-- [ ] T058 [P] [US4] `T.App/ConfirmOrderCommandValidatorTests.cs`: مرز `data-model.md` `ConfirmOrderCommand.OrderId` با پیام فارسی
-- [ ] T059 [P] [US4] در `T.Api/CompositionRootTests.cs`: زنجیره Handler تأیید دقیقاً `ValidationCommandHandlerDecorator` → `ConfirmOrderCommandHandler` است
-- [ ] T060 [P] [US4] `T.Api/Http/ConfirmOrderEndpointTests.cs`: 200 بدون بدنه با `ETag` و بدنه قرارداد؛ شناسه بدقالب → 400 زیر `id`
-- [ ] T061 [P] [US4] در `T.Api/Http/OpenApiDocumentTests.cs`: عمل `ConfirmOrder` با `x-internal`، بدون `requestBody`، هدر پاسخ `ETag`، و پاسخ‌های 200، 400، 404، 409، 422 و 500
-- [ ] T062 [P] [US4] `T.Int/OrdersApi/ConfirmOrderTests.cs`، هر حالت ناموفق با Snapshot برابر قبل و بعد:
+- [x] T057 [P] [US4] در `T.Domain/Orders/OrderTests.cs`: `Confirmed_order_cannot_be_confirmed_again` را با نام و انتظار جدید بازنویسی کن (بدون Exception و بدون رویداد دوم) و ردیف `(Confirmed, Confirm)` در `Transitions` را `Confirmed` بگذار
+- [x] T058 [P] [US4] `T.App/ConfirmOrderCommandValidatorTests.cs`: مرز `data-model.md` `ConfirmOrderCommand.OrderId` با پیام فارسی
+- [x] T059 [P] [US4] در `T.Api/CompositionRootTests.cs`: زنجیره Handler تأیید دقیقاً `ValidationCommandHandlerDecorator` → `ConfirmOrderCommandHandler` است
+- [x] T060 [P] [US4] `T.Api/Http/ConfirmOrderEndpointTests.cs`: 200 بدون بدنه با `ETag` و بدنه قرارداد؛ شناسه بدقالب → 400 زیر `id`
+- [x] T061 [P] [US4] در `T.Api/Http/OpenApiDocumentTests.cs`: عمل `ConfirmOrder` با `x-internal`، بدون `requestBody`، هدر پاسخ `ETag`، و پاسخ‌های 200، 400، 404، 409، 422 و 500
+- [x] T062 [P] [US4] `T.Int/OrdersApi/ConfirmOrderTests.cs`، هر حالت ناموفق با Snapshot برابر قبل و بعد:
   - Pending → 200، نسخه یکی بیشتر، دقیقاً یک رویداد تأیید جدید
   - Cancelled، Shipped، Completed و Rejected → 422؛ ناموجود → 404؛ هر پنج وضعیت بدون State → 500
   - تأیید تکراری → 200، همان نسخه، بدون رویداد دوم
@@ -263,9 +263,9 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### پیاده‌سازی
 
-- [ ] T063 [P] [US4] در `Domain/States/ConfirmedOrderState.cs`، `Confirm` را با بدنه بی‌اثر Override کن
-- [ ] T064 [US4] `App/Features/Orders/Commands/ConfirmOrderCommand.cs`، `App/Features/Orders/Commands/ConfirmOrderCommandValidator.cs` و `App/Features/Orders/Commands/ConfirmOrderCommandHandler.cs` را هم‌الگو با لغو بساز؛ قید طبق `data-model.md` `ConfirmOrderCommand.OrderId` (پیش‌نیاز: T054)
-- [ ] T065 [US4] `POST /{id}/confirm` را بدون بدنه، با `OrderLifecycleResponse`، `ETag` و متادیتای قرارداد در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن و عمل را به `Api/OpenApi/OrderContractTransformer.cs` بیفزا (پیش‌نیاز: T056، T064)
+- [x] T063 [P] [US4] در `Domain/States/ConfirmedOrderState.cs`، `Confirm` را با بدنه بی‌اثر Override کن
+- [x] T064 [US4] `App/Features/Orders/Commands/ConfirmOrderCommand.cs`، `App/Features/Orders/Commands/ConfirmOrderCommandValidator.cs` و `App/Features/Orders/Commands/ConfirmOrderCommandHandler.cs` را هم‌الگو با لغو بساز؛ قید طبق `data-model.md` `ConfirmOrderCommand.OrderId` (پیش‌نیاز: T054)
+- [x] T065 [US4] `POST /{id}/confirm` را بدون بدنه، با `OrderLifecycleResponse`، `ETag` و متادیتای قرارداد در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن و عمل را به `Api/OpenApi/OrderContractTransformer.cs` بیفزا (پیش‌نیاز: T056، T064)
 
 **Checkpoint گروه 7**: کل Solution سبز. پیشنهاد Commit: `feat(ordering-api): confirm an order, repeating a confirm is a no-op`
 

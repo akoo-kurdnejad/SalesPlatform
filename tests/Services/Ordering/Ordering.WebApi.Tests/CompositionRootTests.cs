@@ -176,6 +176,18 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
     }
 
     [Fact]
+    public void ConfirmOrder_handler_chain_is_validation_then_the_handler_without_idempotency()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<ICommandHandler<ConfirmOrderCommand, OrderLifecycleResultDTO>>());
+
+        Assert.Equal(
+            [typeof(ValidationCommandHandlerDecorator<ConfirmOrderCommand, OrderLifecycleResultDTO>), typeof(ConfirmOrderCommandHandler)],
+            chain.Select(h => h.GetType()));
+    }
+
+    [Fact]
     public void GetCustomerOrders_handler_chain_is_validation_then_the_handler()
     {
         using var scope = _factory.Services.CreateScope();

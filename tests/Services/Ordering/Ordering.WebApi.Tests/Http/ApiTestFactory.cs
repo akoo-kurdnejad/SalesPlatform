@@ -128,7 +128,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
     /// <summary>
     /// "replay" marks the request as replayed; a key from <see cref="Failures"/> throws; anything else succeeds.
-    /// A cancel succeeds with the order cancelled at <see cref="LifecycleVersion"/>.
+    /// A cancel or confirm succeeds with the order in its target status at <see cref="LifecycleVersion"/>.
     /// </summary>
     private sealed class ScriptedCommandBus(IdempotencyContext idempotencyContext, ConcurrentQueue<object> dispatched) : ICommandBus
     {
@@ -142,6 +142,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             dispatched.Enqueue(command!);
             if (command is CancelOrderCommand cancel)
                 return Task.FromResult((TResult)(object)new OrderLifecycleResultDTO(cancel.OrderId, "Cancelled", LifecycleVersion));
+            if (command is ConfirmOrderCommand confirm)
+                return Task.FromResult((TResult)(object)new OrderLifecycleResultDTO(confirm.OrderId, "Confirmed", LifecycleVersion));
 
             var key = command is IIdempotentCommand idempotent ? idempotent.IdempotencyKey : null;
 

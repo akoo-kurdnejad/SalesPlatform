@@ -161,12 +161,27 @@ public class OrderTests
     }
 
     [Fact]
-    public void Confirmed_order_cannot_be_confirmed_again()
+    public void Confirming_a_confirmed_order_again_is_a_no_op_without_a_second_event()
     {
+        // ADR-0011 Amendment 3: a repeated confirm succeeds and changes nothing.
         var order = OrderMother.PendingOrder();
         order.Confirm();
 
-        Assert.Throws<OrderingDomainException>(order.Confirm);
+        order.Confirm();
+
+        Assert.Equal(OrderStatus.Confirmed, order.Status);
+        Assert.Single(((IAggregateRoot)order).DomainEvents.OfType<OrderConfirmedDomainEvent>());
+    }
+
+    [Fact]
+    public void Confirming_a_loaded_confirmed_order_raises_no_event()
+    {
+        var order = OrderMother.Materialized(OrderStatus.Confirmed);
+
+        order.Confirm();
+
+        Assert.Equal(OrderStatus.Confirmed, order.Status);
+        Assert.Empty(((IAggregateRoot)order).DomainEvents);
     }
 
     [Fact]
@@ -238,7 +253,7 @@ public class MaterializedOrderStateTests
         { OrderStatus.Pending,   Operation.Reject,  OrderStatus.Rejected },
 
         { OrderStatus.Confirmed, Operation.AddItem, null },
-        { OrderStatus.Confirmed, Operation.Confirm, null },
+        { OrderStatus.Confirmed, Operation.Confirm, OrderStatus.Confirmed },   // no-op (ADR-0011 Amendment 3)
         { OrderStatus.Confirmed, Operation.Cancel,  OrderStatus.Cancelled },
         { OrderStatus.Confirmed, Operation.Reject,  null },
 
