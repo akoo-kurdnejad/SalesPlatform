@@ -15,6 +15,9 @@ namespace Ordering.DataAccess.Migrations
         /// <c>OrderRejectedDomainEvent</c> of a Rejected order, normalised like <c>Order</c> does (trimmed, blank = none) and cut
         /// to the column. Only empty columns with a reason are written, so running it again changes no row.
         /// Depends on the payload of today's events (<c>orderId.value</c>, <c>reason</c>) and on their type names.
+        /// <c>\s</c> trims ASCII whitespace for sure; other Unicode spaces depend on the database's <c>LC_CTYPE</c>, unlike
+        /// <c>string.Trim</c>, and <c>LEFT</c> counts code points, not UTF-16 units. Accepted: existing reasons were already
+        /// trimmed and limited by the cancel handler and validator, and no Reject has been written yet.
         /// </summary>
         public const string BackfillSql =
             """

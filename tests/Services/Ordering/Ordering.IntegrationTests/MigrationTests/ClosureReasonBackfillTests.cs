@@ -31,6 +31,7 @@ public sealed class ClosureReasonBackfillTests(PostgresFixture fixture) : Postgr
         await old.SetReasonInPayloadAsync(orders.BlankInPayload, "  \t ");
         await old.SetReasonInPayloadAsync(orders.PaddedInPayload, "  padded reason \n");
         await old.SetReasonInPayloadAsync(orders.TooLongInPayload, new string('x', 600));
+        await old.AddLaterCancelEventAsync(orders.TwoCancelEvents, "second");
         var versionsBefore = await old.VersionsAsync();
 
         await old.MigrateToAsync(old.NewMigration());
@@ -47,6 +48,10 @@ public sealed class ClosureReasonBackfillTests(PostgresFixture fixture) : Postgr
         Assert.Null(stored[orders.BlankInPayload]);                         // blank means no reason, as in the domain
         Assert.Equal("padded reason", stored[orders.PaddedInPayload]);      // trimmed, as in the domain
         Assert.Equal(new string('x', Order.MaxClosureReasonLength), stored[orders.TooLongInPayload]);   // cut to the column
+        Assert.Null(stored[orders.CancelEventButPending]);                  // the event must match the current status
+        Assert.Null(stored[orders.RejectEventButCancelled]);
+        Assert.Equal("first", stored[orders.TwoCancelEvents]);              // the oldest close event wins
+        Assert.Equal(14, stored.Count);                                     // every order, and nothing else
         Assert.Equal(versionsBefore, await old.VersionsAsync());            // a backfill is no change to the order
     }
 
@@ -103,7 +108,10 @@ public sealed class ClosureReasonBackfillTests(PostgresFixture fixture) : Postgr
         Guid CancelledWithoutEvent,
         Guid BlankInPayload,
         Guid PaddedInPayload,
-        Guid TooLongInPayload);
+        Guid TooLongInPayload,
+        Guid CancelEventButPending,
+        Guid RejectEventButCancelled,
+        Guid TwoCancelEvents);
 
     /// <summary>Orders in every relevant shape, saved through the real host so their outbox rows are the real ones.</summary>
     private async Task<ClosedOrders> StoreClosedOrdersAsync()
@@ -129,15 +137,25 @@ public sealed class ClosureReasonBackfillTests(PostgresFixture fixture) : Postgr
         padded.Cancel("replaced in the payload");
         var tooLong = NewOrder();
         tooLong.Reject("replaced in the payload");
+        var cancelEventButPending = NewOrder();       // status set back below by SQL, as by a hand fix
+        cancelEventButPending.Cancel("not this one");
+        var rejectEventButCancelled = NewOrder();
+        rejectEventButCancelled.Reject("not this one");
+        var twoCancelEvents = NewOrder();             // a later second cancel event is added in the old database
+        twoCancelEvents.Cancel("first");
 
         await StoreAsync(Factory, cancelledWithReason, cancelledWithoutReason, cancelledAfterConfirm, rejectedWithReason,
-            rejectedWithoutReason, pending, confirmed, cancelledWithoutEvent, blank, padded, tooLong);
+            rejectedWithoutReason, pending, confirmed, cancelledWithoutEvent, blank, padded, tooLong,
+            cancelEventButPending, rejectEventButCancelled, twoCancelEvents);
         await SetStatusAsync(Factory, cancelledWithoutEvent.Id.Value, OrderStatus.Cancelled);
+        await SetStatusAsync(Factory, cancelEventButPending.Id.Value, OrderStatus.Pending);
+        await SetStatusAsync(Factory, rejectEventButCancelled.Id.Value, OrderStatus.Cancelled);
 
         return new ClosedOrders(
             cancelledWithReason.Id.Value, cancelledWithoutReason.Id.Value, cancelledAfterConfirm.Id.Value,
             rejectedWithReason.Id.Value, rejectedWithoutReason.Id.Value, pending.Id.Value, confirmed.Id.Value,
-            cancelledWithoutEvent.Id.Value, blank.Id.Value, padded.Id.Value, tooLong.Id.Value);
+            cancelledWithoutEvent.Id.Value, blank.Id.Value, padded.Id.Value, tooLong.Id.Value,
+            cancelEventButPending.Id.Value, rejectEventButCancelled.Id.Value, twoCancelEvents.Id.Value);
     }
 
     /// <summary>A second, throwaway database in the collection's container, migrated step by step.</summary>
@@ -229,6 +247,24 @@ public sealed class ClosureReasonBackfillTests(PostgresFixture fixture) : Postgr
                 SET "Payload" = jsonb_set("Payload", '{reason}', to_jsonb(@reason::text))
                 WHERE "Payload" -> 'orderId' ->> 'value' = @id
                   AND ("EventType" LIKE '%.OrderCancelledDomainEvent' OR "EventType" LIKE '%.OrderRejectedDomainEvent')
+                """, connection);
+            command.Parameters.AddWithValue("reason", reason);
+            command.Parameters.AddWithValue("id", orderId.ToString());
+            Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        }
+
+        /// <summary>A second cancel event for the order, a minute after the first and with another reason.</summary>
+        public async Task AddLaterCancelEventAsync(Guid orderId, string reason)
+        {
+            await using var connection = new NpgsqlConnection(ConnectionString);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(
+                """
+                INSERT INTO "Ordering"."OutboxMessages" ("Id", "EventType", "Payload", "OccurredOnUtc", "RetryCount")
+                SELECT gen_random_uuid(), "EventType", jsonb_set("Payload", '{reason}', to_jsonb(@reason::text)),
+                       "OccurredOnUtc" + interval '1 minute', 0
+                FROM "Ordering"."OutboxMessages"
+                WHERE "Payload" -> 'orderId' ->> 'value' = @id AND "EventType" LIKE '%.OrderCancelledDomainEvent'
                 """, connection);
             command.Parameters.AddWithValue("reason", reason);
             command.Parameters.AddWithValue("id", orderId.ToString());
