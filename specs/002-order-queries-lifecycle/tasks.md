@@ -156,11 +156,11 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 این سه Task به همین ترتیب و قبل از T031 انجام می‌شوند، تا ریسک Migration پیش از بقیه گروه روشن شود. برنامه شکست T045 در [Dependencies](#dependencies--execution-order) است.
 
-- [ ] T044a [US2] `T.Int/OrdersCustomerListIndexTests.cs` را بنویس (اول قرمز): `IX_Orders_CustomerId_CreatedAt_Id` در دیتابیس واقعی وجود دارد، ترتیب و جهت ستون‌های آن برابر data-model.md §7 است، و `pg_index.indisvalid = true`
+- [x] T044a [US2] `T.Int/OrdersCustomerListIndexTests.cs` را بنویس (اول قرمز): `IX_Orders_CustomerId_CreatedAt_Id` در دیتابیس واقعی وجود دارد، ترتیب و جهت ستون‌های آن برابر data-model.md §7 است، و `pg_index.indisvalid = true`
   - **پیش‌شرط:** `git status` تمیز باشد؛ گروه 4 و سندهای Spec 002 Commit شده باشند. اگر تمیز نیست، متوقف شو و گزارش بده
   - Index در مدل Concurrently اعلام شده است (`IsCreatedConcurrently()`، از `IDesignTimeModel`). این از مدل سنجیده می‌شود، چون PostgreSQL روش ساخت Index را نگه نمی‌دارد
-- [ ] T044 [US2] Index را در `DA/Configuration/OrderConfiguration.cs` اعلام کن: `HasIndex` با `IsDescending(false, true, true)` و `IsCreatedConcurrently()` (data-model.md §7). تا T045 تست‌های Integration به‌خاطر تغییر ثبت‌نشده مدل قرمز می‌مانند
-- [ ] T045 [US2] با `/add-migration AddOrdersCustomerListIndex` فایل `DA/Migrations/<timestamp>_AddOrdersCustomerListIndex.cs` را بساز:
+- [x] T044 [US2] Index را در `DA/Configuration/OrderConfiguration.cs` اعلام کن: `HasIndex` با `IsDescending(false, true, true)` و `IsCreatedConcurrently()` (data-model.md §7). تا T045 تست‌های Integration به‌خاطر تغییر ثبت‌نشده مدل قرمز می‌مانند
+- [x] T045 [US2] با `/add-migration AddOrdersCustomerListIndex` فایل `DA/Migrations/<timestamp>_AddOrdersCustomerListIndex.cs` را بساز:
   - SQL فقط یک `CREATE INDEX CONCURRENTLY` با `suppressTransaction: true` دارد؛ `Down` همان Index را حذف می‌کند
   - Migration روی دیتابیس محلی اجرا **نمی‌شود**
   - اجرای واقعی `MigrateAsync` با این دستور هنوز آزموده نشده است (plan.md، ریسک‌ها). اگر در Fixture شکست خورد یا معلق ماند، متوقف شو و گزارش بده؛ `CONCURRENTLY` را بدون نظر مالک حذف نکن

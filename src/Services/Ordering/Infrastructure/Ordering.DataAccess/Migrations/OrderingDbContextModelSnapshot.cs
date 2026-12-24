@@ -133,6 +133,140 @@ namespace Ordering.DataAccess.Migrations
                     b.ToTable("OutboxMessages", "Ordering");
                 });
 
+            modelBuilder.Entity("Ordering.DataAccess.Queries.OrderItemReadRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("OrderId");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ProductId");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("ProductName");
+
+                    b.Property<Guid>("ProductVariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ProductVariantId");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("Quantity");
+
+                    b.Property<decimal>("UnitPriceAmount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("UnitPrice_Amount");
+
+                    b.Property<string>("UnitPriceCurrency")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("UnitPrice_Currency");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("OrderItems", "Ordering");
+                });
+
+            modelBuilder.Entity("Ordering.DataAccess.Queries.OrderReadRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("BillingCity")
+                        .IsRequired()
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("Billing_City");
+
+                    b.Property<string>("BillingCountry")
+                        .IsRequired()
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("Billing_Country");
+
+                    b.Property<string>("BillingPostalCode")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("Billing_PostalCode");
+
+                    b.Property<string>("BillingProvince")
+                        .IsRequired()
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("Billing_Province");
+
+                    b.Property<string>("BillingStreet")
+                        .IsRequired()
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("Billing_Street");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("Currency");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CustomerId");
+
+                    b.Property<string>("ShippingCity")
+                        .IsRequired()
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("Shipping_City");
+
+                    b.Property<string>("ShippingCountry")
+                        .IsRequired()
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("Shipping_Country");
+
+                    b.Property<string>("ShippingPostalCode")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("Shipping_PostalCode");
+
+                    b.Property<string>("ShippingProvince")
+                        .IsRequired()
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("Shipping_Province");
+
+                    b.Property<string>("ShippingStreet")
+                        .IsRequired()
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("Shipping_Street");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("Status");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("TotalAmount");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("Version");
+
+                    b.HasKey("Id");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("Orders", "Ordering");
+                });
+
             modelBuilder.Entity("Ordering.Domain.Models.Orders.Entities.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -158,6 +292,11 @@ namespace Ordering.DataAccess.Migrations
                         .HasColumnName("Version");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("IX_Orders_CustomerId_CreatedAt_Id")
+                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
                     b.ToTable("Orders", "Ordering");
                 });
@@ -201,6 +340,15 @@ namespace Ordering.DataAccess.Migrations
                     b.HasOne("Ordering.Domain.Models.Orders.Entities.Order", null)
                         .WithMany()
                         .HasForeignKey("ResultId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ordering.DataAccess.Queries.OrderItemReadRow", b =>
+                {
+                    b.HasOne("Ordering.DataAccess.Queries.OrderReadRow", null)
+                        .WithMany("Items")
+                        .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -359,6 +507,11 @@ namespace Ordering.DataAccess.Migrations
 
                     b.Navigation("UnitPrice")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Ordering.DataAccess.Queries.OrderReadRow", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Ordering.Domain.Models.Orders.Entities.Order", b =>
