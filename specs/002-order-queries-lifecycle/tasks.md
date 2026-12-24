@@ -112,17 +112,17 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T018 [P] [US1] `T.App/GetOrderByIdQueryValidatorTests.cs`: `Guid.Empty` → خطا با `PropertyName` برابر `Id` و پیام فارسی؛ شناسه معتبر قبول
-- [ ] T019 [P] [US1] `T.Arch/QueryHandlerDependencyTests.cs` (SC-001، R3): اسمبلی `Framework.Application` را هم بارگذاری کن
+- [x] T018 [P] [US1] `T.App/GetOrderByIdQueryValidatorTests.cs`: `Guid.Empty` → خطا با `PropertyName` برابر `Id` و پیام فارسی؛ شناسه معتبر قبول
+- [x] T019 [P] [US1] `T.Arch/QueryHandlerDependencyTests.cs` (SC-001، R3): اسمبلی `Framework.Application` را هم بارگذاری کن
   - هیچ کلاس `IQueryHandler<,>` به `Order`، `OrderItem` یا `IOrderRepository` وابسته نیست
   - مجموعه Query Handlerها خالی نیست
   - Self-test: همان قاعده روی `OrderRepository` شکست می‌خورد
-- [ ] T020 [P] [US1] در `T.Api/CompositionRootTests.cs`: `IQueryBus` از نوع `AutofacQueryBus` است؛ زنجیره Handler جزئیات دقیقاً `ValidationQueryHandlerDecorator` → `GetOrderByIdQueryHandler` است
-- [ ] T021 [P] [US1] `T.Api/Http/GetOrderEndpointTests.cs`، و در `T.Api/Http/ApiTestFactory.cs` یک `IQueryBus` اسکریپتی که Queryها را ثبت می‌کند:
+- [x] T020 [P] [US1] در `T.Api/CompositionRootTests.cs`: `IQueryBus` از نوع `AutofacQueryBus` است؛ زنجیره Handler جزئیات دقیقاً `ValidationQueryHandlerDecorator` → `GetOrderByIdQueryHandler` است
+- [x] T021 [P] [US1] `T.Api/Http/GetOrderEndpointTests.cs`، و در `T.Api/Http/ApiTestFactory.cs` یک `IQueryBus` اسکریپتی که Queryها را ثبت می‌کند:
   - 200 با نام فیلدهای قرارداد (`OrderDetails` در contracts/orders.openapi.yaml)، `ETag` برابر `"<version>"` با علامت نقل، و بدون `version` در بدنه
   - شناسه بدقالب → 400 `validation` زیر کلید `id` با پیام فارسی، و Query فرستاده نمی‌شود
-- [ ] T022 [P] [US1] در `T.Api/Http/OpenApiDocumentTests.cs`: عمل `GetOrderById` با `x-internal`، توضیح FR-020، پارامتر `id` با `format: uuid`، هدر پاسخ `ETag`، و پاسخ‌های 200، 400، 404 و 500
-- [ ] T023 [P] [US1] `T.Int/OrdersApi/GetOrderTests.cs`:
+- [x] T022 [P] [US1] در `T.Api/Http/OpenApiDocumentTests.cs`: عمل `GetOrderById` با `x-internal`، توضیح FR-020، پارامتر `id` با `format: uuid`، هدر پاسخ `ETag`، و پاسخ‌های 200، 400، 404 و 500
+- [x] T023 [P] [US1] `T.Int/OrdersApi/GetOrderTests.cs`:
   - سفارش دوقلمی با مقدار **متفاوت** در هر فیلد و هر دو آدرس: هر فیلد از ستون درست آمده (لایه Integration شرایط ردیف‌های خواندنی)؛ جمع `lineTotal`ها برابر `totalAmount`؛ `ETag: "1"`
   - `Location` پاسخ ثبت سفارش از HTTP همان سفارش را برمی‌گرداند
   - `province` ثبت‌نشده → رشته خالی
@@ -132,15 +132,15 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### پیاده‌سازی
 
-- [ ] T024 [P] [US1] `App/DTOs/Orders/OrderDetailsDTO.cs`، `App/DTOs/Orders/OrderAddressDTO.cs` و `App/DTOs/Orders/OrderDetailsItemDTO.cs` را به شکل `sealed record` بساز؛ فیلدها و قیدها طبق `data-model.md` §2: `OrderDetailsDTO.Status`، `OrderDetailsDTO.CreatedAt`، `OrderDetailsDTO.Version`، `OrderAddressDTO.Province`، `OrderDetailsItemDTO.LineTotal`
-- [ ] T025 [US1] `App/Features/Orders/Queries/GetOrderByIdQuery.cs` و `App/Features/Orders/Queries/GetOrderByIdQueryValidator.cs` را بساز؛ قید طبق `data-model.md` `GetOrderByIdQuery.OrderId`. خطا با `OverridePropertyName("Id")` گزارش می‌شود تا کلید آن در پاسخ `id` باشد
-- [ ] T026 [US1] `DA/Queries/GetOrderByIdQueryHandler.cs` را بساز: `public sealed`، `context.Set<OrderReadRow>().AsNoTracking()` با `Select` مستقیم به DTO، اقلام به ترتیب `Id`، `LineTotal` در SQL، و `OrderNotFoundException` اگر ردیفی نبود
-- [ ] T027 [US1] در `DA/IoC/OrderingPersistenceModule.cs` اسمبلی DataAccess را برای `IQueryHandler<,>` با `InstancePerLifetimeScope` Scan کن، هم‌الگو با Scan فرمان‌ها در `CqrsModule`
-- [ ] T028 [P] [US1] کمک‌کلاس‌های HTTP را در `Api/Http/` بساز (R4، R10):
+- [x] T024 [P] [US1] `App/DTOs/Orders/OrderDetailsDTO.cs`، `App/DTOs/Orders/OrderAddressDTO.cs` و `App/DTOs/Orders/OrderDetailsItemDTO.cs` را به شکل `sealed record` بساز؛ فیلدها و قیدها طبق `data-model.md` §2: `OrderDetailsDTO.Status`، `OrderDetailsDTO.CreatedAt`، `OrderDetailsDTO.Version`، `OrderAddressDTO.Province`، `OrderDetailsItemDTO.LineTotal`
+- [x] T025 [US1] `App/Features/Orders/Queries/GetOrderByIdQuery.cs` و `App/Features/Orders/Queries/GetOrderByIdQueryValidator.cs` را بساز؛ قید طبق `data-model.md` `GetOrderByIdQuery.OrderId`. خطا با `OverridePropertyName("Id")` گزارش می‌شود تا کلید آن در پاسخ `id` باشد
+- [x] T026 [US1] `DA/Queries/GetOrderByIdQueryHandler.cs` را بساز: `public sealed`، `context.Set<OrderReadRow>().AsNoTracking()` با `Select` مستقیم به DTO، اقلام به ترتیب `Id`، `LineTotal` در SQL، و `OrderNotFoundException` اگر ردیفی نبود
+- [x] T027 [US1] در `DA/IoC/OrderingPersistenceModule.cs` اسمبلی DataAccess را برای `IQueryHandler<,>` با `InstancePerLifetimeScope` Scan کن، هم‌الگو با Scan فرمان‌ها در `CqrsModule`
+- [x] T028 [P] [US1] کمک‌کلاس‌های HTTP را در `Api/Http/` بساز (R4، R10):
   - `Api/Http/OrderETag.cs`: `Format(long version)` که `"<version>"` با علامت نقل می‌دهد
   - `Api/Http/RequestFormat.cs`: تبدیل `string?` به `Guid` که خطاهای قالب یک درخواست را جمع می‌کند و در پایان یک `ValidationException` با پیام فارسی می‌دهد
-- [ ] T029 [US1] `Api/Endpoints/Orders/OrderDetailsResponse.cs` (بدون `version`) را بساز و `GET /{id}` را در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن: `id` از نوع `string` و بدون قید `:guid`، ارسال از `IQueryBus`، نوشتن `ETag`، و `WithName`، `WithSummary`، `WithDescription`، `InternalEndpointAttribute` و `Produces*` طبق قرارداد (پیش‌نیاز: T025، T028)
-- [ ] T030 [US1] `Api/OpenApi/OrderContractTransformer.cs` را بساز و در `Api/Program.cs` ثبت کن: قالب پارامتر `id` و هدر پاسخ `ETag`. این‌ها را تولیدکننده نمی‌داند، چون پارامتر به شکل `string` گرفته می‌شود
+- [x] T029 [US1] `Api/Endpoints/Orders/OrderDetailsResponse.cs` (بدون `version`) را بساز و `GET /{id}` را در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن: `id` از نوع `string` و بدون قید `:guid`، ارسال از `IQueryBus`، نوشتن `ETag`، و `WithName`، `WithSummary`، `WithDescription`، `InternalEndpointAttribute` و `Produces*` طبق قرارداد (پیش‌نیاز: T025، T028)
+- [x] T030 [US1] `Api/OpenApi/OrderContractTransformer.cs` را بساز و در `Api/Program.cs` ثبت کن: قالب پارامتر `id` و هدر پاسخ `ETag`. این‌ها را تولیدکننده نمی‌داند، چون پارامتر به شکل `string` گرفته می‌شود
 
 **Checkpoint گروه 4**: کل Solution سبز؛ US1 مستقل کار می‌کند. Mutation check: جابه‌جایی نگاشت دو آدرس در ردیف خواندنی → T023 قرمز. پیشنهاد Commit: `feat(ordering-api): GET /api/orders/{id} with ETag`
 

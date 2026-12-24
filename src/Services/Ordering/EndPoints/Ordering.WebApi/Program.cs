@@ -13,7 +13,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // ADR-0017: Minimal API, problem+json for every error.
 builder.Services.AddOrderingProblemDetails();
-builder.Services.AddOpenApi(options => options.AddOperationTransformer<InternalEndpointTransformer>());
+builder.Services.AddOpenApi(options => options
+    .AddOperationTransformer<InternalEndpointTransformer>()
+    .AddOperationTransformer<OrderContractTransformer>());
 
 #region Configuration
 // Handlers take TimeProvider instead of DateTime.UtcNow; tests can swap in a fake clock.

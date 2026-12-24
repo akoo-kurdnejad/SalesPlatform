@@ -4,6 +4,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using Framework.Application.Commands;
 using Framework.Application.Idempotency;
+using Framework.Application.Queries;
 using Framework.Domain.Rules;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -11,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Ordering.ApplicationService.DTOs.Orders;
 using Ordering.ApplicationService.Exceptions;
 using Ordering.Domain.Models.Orders.Enums;
 using Ordering.Domain.Models.Orders.Exception;
@@ -19,8 +21,9 @@ using OrderingDomainException = Ordering.Domain.Models.Orders.Exception.DomainEx
 namespace Ordering.WebApi.Tests.Http;
 
 /// <summary>
-/// The real host (middleware, endpoint, exception handlers, OpenAPI) with one test double: <see cref="ICommandBus"/>
-/// is replaced by <see cref="ScriptedCommandBus"/>, which reacts to the Idempotency-Key header. No database is used.
+/// The real host (middleware, endpoint, exception handlers, OpenAPI) with two test doubles: <see cref="ICommandBus"/>
+/// is replaced by <see cref="ScriptedCommandBus"/>, which reacts to the Idempotency-Key header, and <see cref="IQueryBus"/>
+/// by <see cref="ScriptedQueryBus"/>, which answers every query with a fixed result. No database is used.
 /// Log entries are captured so tests can check what the server logged for a response.
 /// </summary>
 public sealed class ApiTestFactory : WebApplicationFactory<Program>
@@ -36,6 +39,28 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
     public ConcurrentQueue<object> DispatchedCommands { get; } = new();
 
+    public ConcurrentQueue<object> DispatchedQueries { get; } = new();
+
+    /// <summary>The answer to every query for one order, with a different value in every field.</summary>
+    public static readonly OrderDetailsDTO StoredOrder = new(
+        PlacedOrderId,
+        Guid.Parse("7d1f3a52-2c4e-4b8a-9d36-0f5e1c2b3a4d"),
+        "Confirmed",
+        new DateTimeOffset(2026, 12, 17, 8, 30, 15, TimeSpan.Zero),
+        2801m,
+        "IRR",
+        new OrderAddressDTO("Iran", "", "Tehran", "Valiasr St.", "1234567890"),
+        new OrderAddressDTO("Turkey", "Marmara", "Istanbul", "Istiklal Cd.", "34430"),
+        [
+            new OrderDetailsItemDTO(
+                Guid.Parse("11111111-1111-1111-1111-111111111111"), Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                "Keyboard", 1250.50m, "IRR", 2, 2501m),
+            new OrderDetailsItemDTO(
+                Guid.Parse("33333333-3333-3333-3333-333333333333"), Guid.Parse("44444444-4444-4444-4444-444444444444"),
+                "Mouse", 100m, "IRR", 3, 300m)
+        ],
+        Version: 7);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");   // no user-secrets, no startup migrations
@@ -50,6 +75,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         {
             container.RegisterInstance(DispatchedCommands);
             container.RegisterType<ScriptedCommandBus>().As<ICommandBus>().InstancePerLifetimeScope();
+            container.RegisterInstance<IQueryBus>(new ScriptedQueryBus(DispatchedQueries));
         });
         return base.CreateHost(builder);
     }
@@ -104,6 +130,19 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
             return Task.FromResult((TResult)(object)PlacedOrderId);
         }
+    }
+}
+
+/// <summary>Records every query and answers it with the fixed result of its type.</summary>
+internal sealed class ScriptedQueryBus(ConcurrentQueue<object> dispatched) : IQueryBus
+{
+    public Task<TResult> QueryAsync<TQuery, TResult>(TQuery query, CancellationToken cancellationToken = default)
+        where TQuery : IQuery<TResult>
+    {
+        dispatched.Enqueue(query!);
+        return typeof(TResult) == typeof(OrderDetailsDTO)
+            ? Task.FromResult((TResult)(object)ApiTestFactory.StoredOrder)
+            : throw new NotSupportedException($"No scripted answer for {typeof(TQuery).Name}.");
     }
 }
 
