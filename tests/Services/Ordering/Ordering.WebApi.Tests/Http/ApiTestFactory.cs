@@ -61,6 +61,21 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
         ],
         Version: 7);
 
+    /// <summary>The answer to every query for a customer's orders: page 2 of 3 orders, with one order on it.</summary>
+    public static readonly OrderSummaryPageDTO StoredPage = new(
+        Page: 2,
+        PageSize: 2,
+        TotalCount: 3,
+        [
+            new OrderSummaryDTO(
+                Guid.Parse("5b2e8c71-0d4f-4a3e-b9c6-7e1f2a3d4c5b"),
+                "Cancelled",
+                1500.25m,
+                "IRR",
+                ItemCount: 4,
+                new DateTimeOffset(2026, 12, 18, 9, 45, 0, TimeSpan.Zero))
+        ]);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");   // no user-secrets, no startup migrations
@@ -133,16 +148,20 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     }
 }
 
-/// <summary>Records every query and answers it with the fixed result of its type.</summary>
+/// <summary>
+/// Records every query and answers it with the fixed result of its type. The real bus is replaced, so validators do not run:
+/// what a test sees dispatched is exactly what the endpoint built.
+/// </summary>
 internal sealed class ScriptedQueryBus(ConcurrentQueue<object> dispatched) : IQueryBus
 {
     public Task<TResult> QueryAsync<TQuery, TResult>(TQuery query, CancellationToken cancellationToken = default)
         where TQuery : IQuery<TResult>
     {
         dispatched.Enqueue(query!);
-        return typeof(TResult) == typeof(OrderDetailsDTO)
-            ? Task.FromResult((TResult)(object)ApiTestFactory.StoredOrder)
+        object answer = typeof(TResult) == typeof(OrderDetailsDTO) ? ApiTestFactory.StoredOrder
+            : typeof(TResult) == typeof(OrderSummaryPageDTO) ? ApiTestFactory.StoredPage
             : throw new NotSupportedException($"No scripted answer for {typeof(TQuery).Name}.");
+        return Task.FromResult((TResult)answer);
     }
 }
 

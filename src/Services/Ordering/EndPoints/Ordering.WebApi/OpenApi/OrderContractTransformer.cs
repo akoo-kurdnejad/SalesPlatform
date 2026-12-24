@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Net.Http.Headers;
 using Microsoft.OpenApi;
+using Ordering.ApplicationService.Features.Orders.Queries;
 using Ordering.WebApi.Endpoints.Orders;
 using Ordering.WebApi.Http;
 
@@ -10,7 +11,8 @@ namespace Ordering.WebApi.OpenApi;
 
 /// <summary>
 /// Adds what the generator cannot infer for the endpoints of spec 002 (contracts/orders.openapi.yaml): the format of
-/// parameters that are bound as strings (see <see cref="RequestFormat"/>), and the <c>ETag</c> response header.
+/// parameters that are bound as strings (see <see cref="RequestFormat"/>): the order id, and the customer id, page and page
+/// size of the order list with their limits; and the <c>ETag</c> response header.
 /// </summary>
 internal sealed class OrderContractTransformer : IOpenApiOperationTransformer
 {
@@ -30,8 +32,49 @@ internal sealed class OrderContractTransformer : IOpenApiOperationTransformer
         if (operation.OperationId is { } operationId && OperationsWithETag.Contains(operationId))
             AddETag(operation);
 
+        if (operation.OperationId == OrdersEndpoints.GetCustomerOrdersName)
+            DescribeListParameters(operation);
+
         return Task.CompletedTask;
     }
+
+    /// <summary>Limits and defaults come from the validator, so the document cannot drift from what is enforced.</summary>
+    private static void DescribeListParameters(OpenApiOperation operation)
+    {
+        foreach (var parameter in operation.Parameters?.OfType<OpenApiParameter>() ?? [])
+        {
+            if (parameter.In != ParameterLocation.Query)
+                continue;
+
+            switch (parameter.Name)
+            {
+                case OrdersEndpoints.CustomerIdParameter:
+                    parameter.Required = true;
+                    parameter.Description = "شناسه مشتری. تا فاز 5 (هویت) از ورودی گرفته می‌شود و ناامن است.";
+                    parameter.Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" };
+                    break;
+                case OrdersEndpoints.PageParameter:
+                    parameter.Required = false;
+                    parameter.Description = "شماره صفحه، از 1.";
+                    parameter.Schema = Int32(GetCustomerOrdersQueryValidator.FirstPage, maximum: null, GetCustomerOrdersQueryValidator.FirstPage);
+                    break;
+                case OrdersEndpoints.PageSizeParameter:
+                    parameter.Required = false;
+                    parameter.Description = "اندازه صفحه.";
+                    parameter.Schema = Int32(1, GetCustomerOrdersQueryValidator.MaxPageSize, GetCustomerOrdersQueryValidator.DefaultPageSize);
+                    break;
+            }
+        }
+    }
+
+    private static OpenApiSchema Int32(int minimum, int? maximum, int @default) => new()
+    {
+        Type = JsonSchemaType.Integer,
+        Format = "int32",
+        Minimum = minimum.ToString(CultureInfo.InvariantCulture),
+        Maximum = maximum?.ToString(CultureInfo.InvariantCulture),
+        Default = JsonValue.Create(@default)
+    };
 
     private static void AddETag(OpenApiOperation operation)
     {

@@ -208,7 +208,8 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
     [Fact]
     public async Task Wrong_method_is_a_405_problem_with_a_traceId()
     {
-        using var response = await _client.GetAsync(PlaceOrderRequests.Path);
+        // DELETE: /api/orders answers GET (the customer order list) and POST, nothing else.
+        using var response = await _client.DeleteAsync(PlaceOrderRequests.Path);
 
         using var _ = await AssertProblemAsync(response, HttpStatusCode.MethodNotAllowed, expectedType: null);
     }

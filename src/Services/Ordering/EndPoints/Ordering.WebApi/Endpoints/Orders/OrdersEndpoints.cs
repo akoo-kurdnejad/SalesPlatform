@@ -20,6 +20,12 @@ internal static class OrdersEndpoints
     public const string IdParameter = "id";
 
     public const string GetOrderByIdName = "GetOrderById";
+    public const string GetCustomerOrdersName = "GetCustomerOrders";
+
+    /// <summary>Query string parameters of the customer order list; also the keys of their errors.</summary>
+    public const string CustomerIdParameter = "customerId";
+    public const string PageParameter = "page";
+    public const string PageSizeParameter = "pageSize";
 
     /// <summary>
     /// Body size cap of POST /api/orders. The largest valid order (50 items, every text field at its column limit) is
@@ -28,6 +34,9 @@ internal static class OrdersEndpoints
     public const long MaxRequestBodyBytes = 256 * 1024;
 
     private const string MalformedOrderId = "شناسه سفارش باید یک UUID معتبر باشد.";
+    private const string MalformedCustomerId = "شناسه مشتری باید یک UUID معتبر باشد.";
+    private const string MalformedPage = "شماره صفحه باید یک عدد صحیح باشد.";
+    private const string MalformedPageSize = "اندازه صفحه باید یک عدد صحیح باشد.";
 
     public static IEndpointRouteBuilder MapOrdersEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -58,7 +67,39 @@ internal static class OrdersEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
+        orders.MapGet("/", GetCustomerOrdersAsync)
+            .WithName(GetCustomerOrdersName)
+            .WithSummary("List a customer's orders, newest first (internal callers only)")
+            .WithDescription(
+                "داخلی و بدون احراز هویت: هر فراخواننده‌ای سفارش هر مشتری را می‌بیند. customerId از ورودی گرفته می‌شود و تا فاز 5 (هویت) " +
+                "ناامن است. نباید از طریق Gateway در دسترس کلاینت عمومی قرار گیرد. " +
+                "ترتیب: زمان ثبت نزولی، سپس شناسه نزولی.")
+            .WithMetadata(new InternalEndpointAttribute())
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
         return endpoints;
+    }
+
+    // All three values are strings: a malformed one is a 400 under its own name, together with the others (RequestFormat).
+    // A missing page or size takes its default; a missing customer id is left for the validator to refuse.
+    private static async Task<Ok<OrderSummaryPageResponse>> GetCustomerOrdersAsync(
+        [FromQuery(Name = CustomerIdParameter)] string? customerId,
+        [FromQuery(Name = PageParameter)] string? page,
+        [FromQuery(Name = PageSizeParameter)] string? pageSize,
+        IQueryBus queryBus,
+        CancellationToken cancellationToken)
+    {
+        var format = new RequestFormat();
+        var query = new GetCustomerOrdersQuery(
+            format.ToGuid(customerId, CustomerIdParameter, MalformedCustomerId),
+            format.ToInt(page, PageParameter, MalformedPage, GetCustomerOrdersQueryValidator.FirstPage),
+            format.ToInt(pageSize, PageSizeParameter, MalformedPageSize, GetCustomerOrdersQueryValidator.DefaultPageSize));
+        format.ThrowIfInvalid();
+
+        var result = await queryBus.QueryAsync<GetCustomerOrdersQuery, OrderSummaryPageDTO>(query, cancellationToken);
+
+        return TypedResults.Ok(OrderSummaryPageResponse.From(result));
     }
 
     // No ":guid" constraint on the route: a malformed id is a 400 under "id", not a 404 (RequestFormat).

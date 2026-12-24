@@ -171,31 +171,32 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T031 [P] [US2] `T.App/GetCustomerOrdersQueryValidatorTests.cs`: مرزهای `data-model.md` `GetCustomerOrdersQuery.CustomerId`، `GetCustomerOrdersQuery.Page` و `GetCustomerOrdersQuery.PageSize`؛ همه خطاها در یک نتیجه و با پیام فارسی
+- [x] T031 [P] [US2] `T.App/GetCustomerOrdersQueryValidatorTests.cs`: مرزهای `data-model.md` `GetCustomerOrdersQuery.CustomerId`، `GetCustomerOrdersQuery.Page` و `GetCustomerOrdersQuery.PageSize`؛ همه خطاها در یک نتیجه و با پیام فارسی
 - ~~T032 [P] [US2] `T.DA/CustomerOrdersIndexModelTests.cs`: Index مدل برابر data-model.md §7 است (نام، ترتیب ستون‌ها، جهت نزولی) و Concurrently اعلام شده است~~ حذف شد: T044a همین را می‌سنجد
-- [ ] T033 [P] [US2] در `T.Api/CompositionRootTests.cs`: زنجیره Handler فهرست دقیقاً `ValidationQueryHandlerDecorator` → `GetCustomerOrdersQueryHandler` است
-- [ ] T034 [P] [US2] `T.Api/Http/GetCustomerOrdersEndpointTests.cs`:
+- [x] T033 [P] [US2] در `T.Api/CompositionRootTests.cs`: زنجیره Handler فهرست دقیقاً `ValidationQueryHandlerDecorator` → `GetCustomerOrdersQueryHandler` است
+- [x] T034 [P] [US2] `T.Api/Http/GetCustomerOrdersEndpointTests.cs`:
   - بدون `page` و `pageSize` → Query با 1 و 20
   - `customerId`، `page` و `pageSize` هر سه بدقالب → هر سه خطا در **یک** پاسخ 400، زیر نام خودشان
   - `abc`، رشته خالی و عدد بزرگ‌تر از `int` → 400؛ عدد منفی از تبدیل عبور می‌کند و به Validator می‌رسد
   - `customerId` نیامده → Query با `Guid.Empty` (Validator آن را رد می‌کند)
-- [ ] T035 [US2] در `T.Api/Http/ProblemDetailsMappingTests.cs`، تست `Wrong_method_is_a_405_problem_with_a_traceId` را از `GET` به `DELETE` تغییر بده: `GET /api/orders` دیگر 405 نیست
-- [ ] T036 [P] [US2] در `T.Api/Http/OpenApiDocumentTests.cs`: عمل `GetCustomerOrders` با `x-internal`، هشدار ناامن بودن `customerId` تا فاز 5، `customerId` الزامی، حد و پیش‌فرض `page` و `pageSize`، و پاسخ‌های 200، 400 و 500
-- [ ] T037 [P] [US2] `T.Int/OrdersApi/GetCustomerOrdersTests.cs`:
+- [x] T035 [US2] در `T.Api/Http/ProblemDetailsMappingTests.cs`، تست `Wrong_method_is_a_405_problem_with_a_traceId` را از `GET` به `DELETE` تغییر بده: `GET /api/orders` دیگر 405 نیست
+- [x] T036 [P] [US2] در `T.Api/Http/OpenApiDocumentTests.cs`: عمل `GetCustomerOrders` با `x-internal`، هشدار ناامن بودن `customerId` تا فاز 5، `customerId` الزامی، حد و پیش‌فرض `page` و `pageSize`، و پاسخ‌های 200، 400 و 500
+- [x] T037 [P] [US2] `T.Int/OrdersApi/GetCustomerOrdersTests.cs`:
   - سناریوهای 1 تا 6 Story 2، با سفارش یک مشتری دیگر در دیتابیس
   - SC-005: 25 سفارش، چند تا با `CreatedAt` یکسان؛ با هر `pageSize` از 1 تا 100 همه بدون تکرار و به ترتیب. ترتیب مورد انتظار شناسه‌ها را با مقایسه Ordinal رشته `Guid` بساز، چون ترتیب `Guid.CompareTo` با `uuid` در PostgreSQL فرق دارد
+    - یک بار هم بدون Index scan (`T.Int/Infrastructure/NoIndexScanInterceptor.cs`). یافته Mutation check: پیمایش `IX_Orders_CustomerId_CreatedAt_Id` ردیف‌ها را خودش به ترتیب `Id DESC` می‌دهد، پس بدون این حالت حذف `ThenByDescending(Id)` سبز می‌ماند. ترتیب نباید به Plan تکیه کند
   - `page=2147483647` → 200 با فهرست خالی و تعداد کل درست، نه 500
   - `itemCount` تعداد ردیف‌هاست، نه جمع `quantity`
   - SQL ثبت‌شده `count(*)` دارد و ستون‌های اقلام مثل `ProductName` را نمی‌خواند؛ صفحه بعد از آخرین فقط Query شمارش دارد
-- [ ] T038 [P] [US2] `T.Int/OrdersApi/ReadsHaveNoEffectTests.cs` (SC-001، FR-006): یک سفارش در هر 11 وضعیت؛ دست‌کم 20 خواندن جزئیات و فهرست؛ Snapshot وضعیت، نسخه و Outbox قبل و بعد برابر است
+- [x] T038 [P] [US2] `T.Int/OrdersApi/ReadsHaveNoEffectTests.cs` (SC-001، FR-006): یک سفارش در هر 11 وضعیت؛ دست‌کم 20 خواندن جزئیات و فهرست؛ Snapshot وضعیت، نسخه و Outbox قبل و بعد برابر است
 
 ### پیاده‌سازی
 
-- [ ] T039 [US2] `App/DTOs/Orders/OrderSummaryDTO.cs` و `App/DTOs/Orders/OrderSummaryPageDTO.cs` را طبق `data-model.md` §2 `OrderSummaryDTO` و `OrderSummaryPageDTO` بساز
-- [ ] T040 [US2] `App/Features/Orders/Queries/GetCustomerOrdersQuery.cs` و `App/Features/Orders/Queries/GetCustomerOrdersQueryValidator.cs` را بساز؛ قیدها طبق `data-model.md` `GetCustomerOrdersQuery.CustomerId`، `GetCustomerOrdersQuery.Page` و `GetCustomerOrdersQuery.PageSize`. `DefaultPageSize` و `MaxPageSize` ثابت عمومی Validator هستند و پیام‌ها از روی آن‌ها ساخته می‌شوند
-- [ ] T041 [US2] `DA/Queries/GetCustomerOrdersQueryHandler.cs` را طبق R7 و R8 بساز: اول `count`؛ Offset با `long`؛ اگر Offset به `totalCount` رسید، بدون Query دوم فهرست خالی؛ ترتیب `CreatedAt` و سپس `Id`، هر دو نزولی؛ `Items.Count()` داخل `Select`
-- [ ] T042 [US2] تبدیل `string?` به `int` (Invariant، با علامت منفی) را به `Api/Http/RequestFormat.cs` اضافه کن، `Api/Endpoints/Orders/OrderSummaryPageResponse.cs` را بساز و `GET /` را با متادیتای قرارداد در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن (پیش‌نیاز: T040)
-- [ ] T043 [US2] در `Api/OpenApi/OrderContractTransformer.cs` قالب `customerId` (الزامی)، `page` و `pageSize` را اضافه کن؛ حدها از ثابت‌های Validator می‌آیند
+- [x] T039 [US2] `App/DTOs/Orders/OrderSummaryDTO.cs` و `App/DTOs/Orders/OrderSummaryPageDTO.cs` را طبق `data-model.md` §2 `OrderSummaryDTO` و `OrderSummaryPageDTO` بساز
+- [x] T040 [US2] `App/Features/Orders/Queries/GetCustomerOrdersQuery.cs` و `App/Features/Orders/Queries/GetCustomerOrdersQueryValidator.cs` را بساز؛ قیدها طبق `data-model.md` `GetCustomerOrdersQuery.CustomerId`، `GetCustomerOrdersQuery.Page` و `GetCustomerOrdersQuery.PageSize`. `DefaultPageSize` و `MaxPageSize` ثابت عمومی Validator هستند و پیام‌ها از روی آن‌ها ساخته می‌شوند
+- [x] T041 [US2] `DA/Queries/GetCustomerOrdersQueryHandler.cs` را طبق R7 و R8 بساز: اول `count`؛ Offset با `long`؛ اگر Offset به `totalCount` رسید، بدون Query دوم فهرست خالی؛ ترتیب `CreatedAt` و سپس `Id`، هر دو نزولی؛ `Items.Count()` داخل `Select`
+- [x] T042 [US2] تبدیل `string?` به `int` (Invariant، با علامت منفی) را به `Api/Http/RequestFormat.cs` اضافه کن، `Api/Endpoints/Orders/OrderSummaryPageResponse.cs` را بساز و `GET /` را با متادیتای قرارداد در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن (پیش‌نیاز: T040)
+- [x] T043 [US2] در `Api/OpenApi/OrderContractTransformer.cs` قالب `customerId` (الزامی)، `page` و `pageSize` را اضافه کن؛ حدها از ثابت‌های Validator می‌آیند
 
 **Checkpoint گروه 5**: کل Solution سبز؛ `has-pending-model-changes` بدون تغییر. Mutation check: حذف ترتیب ثانویه `Id` → SC-005 قرمز. پیشنهاد دو Commit، به این ترتیب: اول `feat(ordering): index for the customer order list` و بعد `feat(ordering-api): GET /api/orders, paged list of a customer's orders`. هر دو Commit باید جدا هم سبز باشند: Commit اول فقط T044a، T044 و T045 است و بقیه گروه (T031، T033 تا T043) در Commit دوم می‌آید
 

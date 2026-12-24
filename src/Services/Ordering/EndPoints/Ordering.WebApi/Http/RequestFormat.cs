@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentValidation;
 using FluentValidation.Results;
 
@@ -26,6 +27,23 @@ internal sealed class RequestFormat
 
         _failures.Add(new ValidationFailure(field, message));
         return Guid.Empty;
+    }
+
+    /// <summary>
+    /// A missing value becomes <paramref name="defaultValue"/>. Only an optional sign and digits are accepted, in the
+    /// invariant culture, and the result must fit in an <see cref="int"/>. A negative or zero number is not a format error:
+    /// the validator reports it against the field's range.
+    /// </summary>
+    public int ToInt(string? value, string field, string message, int defaultValue)
+    {
+        if (value is null)
+            return defaultValue;
+
+        if (int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number))
+            return number;
+
+        _failures.Add(new ValidationFailure(field, message));
+        return defaultValue;
     }
 
     /// <summary>Call after the last conversion and before dispatching.</summary>

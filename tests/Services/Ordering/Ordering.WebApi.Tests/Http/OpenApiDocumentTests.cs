@@ -70,6 +70,56 @@ public class OpenApiDocumentTests(OpenApiDocumentTests.DevelopmentFactory factor
         AssertResponses(operation, "200", "400", "404", "500");
     }
 
+    [Fact]
+    public async Task GetCustomerOrders_is_internal_warns_about_customerId_and_documents_its_paging_and_responses()
+    {
+        var operation = await OperationAsync(factory.CreateClient(), "/api/orders", "get");
+
+        AssertInternal(operation, "GetCustomerOrders");
+        var description = operation.GetProperty("description").GetString();
+        Assert.Contains("customerId", description);
+        Assert.Contains("ناامن", description);
+        Assert.Contains("فاز 5", description);
+
+        var customerId = QueryParameter(operation, "customerId");
+        Assert.True(customerId.GetProperty("required").GetBoolean());
+        Assert.Equal("string", customerId.GetProperty("schema").GetProperty("type").GetString());
+        Assert.Equal("uuid", customerId.GetProperty("schema").GetProperty("format").GetString());
+
+        var page = QueryParameter(operation, "page");
+        AssertOptional(page);
+        AssertInteger(page.GetProperty("schema"), minimum: 1, maximum: null, @default: 1);
+
+        var pageSize = QueryParameter(operation, "pageSize");
+        AssertOptional(pageSize);
+        AssertInteger(pageSize.GetProperty("schema"), minimum: 1, maximum: 100, @default: 20);
+
+        AssertResponses(operation, "200", "400", "500");
+    }
+
+    private static JsonElement QueryParameter(JsonElement operation, string name)
+    {
+        var parameter = Assert.Single(operation.GetProperty("parameters").EnumerateArray(), p => p.GetProperty("name").GetString() == name);
+        Assert.Equal("query", parameter.GetProperty("in").GetString());
+        return parameter;
+    }
+
+    private static void AssertOptional(JsonElement parameter) =>
+        Assert.False(parameter.TryGetProperty("required", out var required) && required.GetBoolean());
+
+    /// <summary>Bound as a string (a malformed number is a 400 under its name), but documented as the contract's int32.</summary>
+    private static void AssertInteger(JsonElement schema, int minimum, int? maximum, int @default)
+    {
+        Assert.Equal("integer", schema.GetProperty("type").GetString());
+        Assert.Equal("int32", schema.GetProperty("format").GetString());
+        Assert.Equal(minimum, schema.GetProperty("minimum").GetInt32());
+        if (maximum is null)
+            Assert.False(schema.TryGetProperty("maximum", out _));
+        else
+            Assert.Equal(maximum, schema.GetProperty("maximum").GetInt32());
+        Assert.Equal(@default, schema.GetProperty("default").GetInt32());
+    }
+
     /// <summary>FR-020: marked internal, and the description says that there is no authentication.</summary>
     private static void AssertInternal(JsonElement operation, string operationId)
     {

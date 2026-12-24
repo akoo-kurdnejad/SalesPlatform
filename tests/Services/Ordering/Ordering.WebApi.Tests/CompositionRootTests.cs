@@ -163,6 +163,18 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
     }
 
     [Fact]
+    public void GetCustomerOrders_handler_chain_is_validation_then_the_handler()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<IQueryHandler<GetCustomerOrdersQuery, OrderSummaryPageDTO>>());
+
+        Assert.Equal(
+            [typeof(ValidationQueryHandlerDecorator<GetCustomerOrdersQuery, OrderSummaryPageDTO>), typeof(GetCustomerOrdersQueryHandler)],
+            chain.Select(h => h.GetType()));
+    }
+
+    [Fact]
     public async Task Invalid_PlaceOrder_dispatched_through_the_bus_is_rejected_by_validation()
     {
         using var scope = _factory.Services.CreateScope();
