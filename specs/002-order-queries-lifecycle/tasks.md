@@ -212,17 +212,17 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### تست‌ها (اول، قرمز)
 
-- [ ] T046 [P] [US3] در `T.Domain/Orders/OrderTests.cs`: ردیف `(Cancelled, Cancel)` در `MaterializedOrderStateTests.Transitions` → `Cancelled`؛ و تست تازه: لغو دوم رویداد دوم نمی‌سازد و دلیل رویداد همان دلیل اول است (ADR-0011 Amendment 3)
-- [ ] T047 [P] [US3] در `T.Int/OrderConcurrencyTests.cs`، ردیف `Cancelled` در `Order_loaded_by_any_path_behaves_according_to_its_persisted_status` را به موفقیت بی‌اثر تغییر بده
-- [ ] T048 [P] [US3] `T.App/CancelOrderCommandValidatorTests.cs`: مرزهای `data-model.md` `CancelOrderCommand.OrderId` و `CancelOrderCommand.Reason`؛ 500 نویسه با فاصله اضافه در دو طرف قبول، 501 رد، متن فقط فاصله و بلندتر از 500 قبول؛ پیام فارسی
-- [ ] T049 [P] [US3] در `T.Api/CompositionRootTests.cs`: زنجیره Handler لغو دقیقاً `ValidationCommandHandlerDecorator` → `CancelOrderCommandHandler` است، بدون Decorator Idempotency
-- [ ] T050 [P] [US3] `T.Api/Http/CancelOrderEndpointTests.cs`، و نتیجه `OrderLifecycleResultDTO` در `ScriptedCommandBus` (`T.Api/Http/ApiTestFactory.cs`):
+- [x] T046 [P] [US3] در `T.Domain/Orders/OrderTests.cs`: ردیف `(Cancelled, Cancel)` در `MaterializedOrderStateTests.Transitions` → `Cancelled`؛ و تست تازه: لغو دوم رویداد دوم نمی‌سازد و دلیل رویداد همان دلیل اول است (ADR-0011 Amendment 3)
+- [x] T047 [P] [US3] در `T.Int/OrderConcurrencyTests.cs`، ردیف `Cancelled` در `Order_loaded_by_any_path_behaves_according_to_its_persisted_status` را به موفقیت بی‌اثر تغییر بده
+- [x] T048 [P] [US3] `T.App/CancelOrderCommandValidatorTests.cs`: مرزهای `data-model.md` `CancelOrderCommand.OrderId` و `CancelOrderCommand.Reason`؛ 500 نویسه با فاصله اضافه در دو طرف قبول، 501 رد، متن فقط فاصله و بلندتر از 500 قبول؛ پیام فارسی
+- [x] T049 [P] [US3] در `T.Api/CompositionRootTests.cs`: زنجیره Handler لغو دقیقاً `ValidationCommandHandlerDecorator` → `CancelOrderCommandHandler` است، بدون Decorator Idempotency
+- [x] T050 [P] [US3] `T.Api/Http/CancelOrderEndpointTests.cs`، و نتیجه `OrderLifecycleResultDTO` در `ScriptedCommandBus` (`T.Api/Http/ApiTestFactory.cs`):
   - بدنه نیامده، `{}` و `{"reason":null}` → Command با `Reason` برابر `null`؛ JSON خراب → 400
   - بدنه بیش از 16 KB → 413، با `Content-Length` و Chunked، و Command فرستاده نمی‌شود
   - پاسخ 200 شامل `orderId` و `status`، با `ETag` نسخه نتیجه
   - شناسه بدقالب → 400 زیر `id`؛ بدون `Idempotency-Key` قبول می‌شود
-- [ ] T051 [P] [US3] در `T.Api/Http/OpenApiDocumentTests.cs`: عمل `CancelOrder` با `x-internal`، بدنه اختیاری، هدر پاسخ `ETag`، و پاسخ‌های 200، 400، 404، 409، 413، 422 و 500 (412 و `If-Match` در US5)
-- [ ] T052 [P] [US3] `T.Int/OrdersApi/CancelOrderTests.cs`، هر حالت ناموفق با Snapshot برابر قبل و بعد (FR-014):
+- [x] T051 [P] [US3] در `T.Api/Http/OpenApiDocumentTests.cs`: عمل `CancelOrder` با `x-internal`، بدنه اختیاری، هدر پاسخ `ETag`، و پاسخ‌های 200، 400، 404، 409، 413، 422 و 500 (412 و `If-Match` در US5)
+- [x] T052 [P] [US3] `T.Int/OrdersApi/CancelOrderTests.cs`، هر حالت ناموفق با Snapshot برابر قبل و بعد (FR-014):
   - Pending با دلیل و Confirmed بدون دلیل → 200، نسخه یکی بیشتر، دقیقاً یک رویداد لغو جدید با دلیل درست (FR-013)
   - دلیل خالی یا فقط فاصله → رویداد بدون دلیل؛ دلیل Trim می‌شود
   - Shipped، Completed و Rejected → 422 `business-rule`؛ ناموجود → 404؛ دلیل 501 نویسه‌ای → 400 زیر `reason`
@@ -233,10 +233,10 @@ description: "Task list for 002-order-queries-lifecycle (phase 1 T5)"
 
 ### پیاده‌سازی
 
-- [ ] T053 [P] [US3] در `Domain/States/CancelledOrderState.cs`، `Cancel` را با بدنه بی‌اثر Override کن. `Order` تغییر نمی‌کند (R9)
-- [ ] T054 [P] [US3] `App/DTOs/Orders/OrderLifecycleResultDTO.cs`، `App/Features/Orders/Commands/CancelOrderCommand.cs` و `App/Features/Orders/Commands/CancelOrderCommandValidator.cs` را بساز؛ قیدها طبق `data-model.md` `CancelOrderCommand.OrderId` و `CancelOrderCommand.Reason`، با ثابت عمومی `MaxReasonLength`. خطای شناسه مثل T025 زیر `Id` است. `ExpectedVersion` در US5 اضافه می‌شود
-- [ ] T055 [US3] `App/Features/Orders/Commands/CancelOrderCommandHandler.cs` را بساز: بارگذاری، `OrderNotFoundException`، `order.Cancel` با دلیل Trimشده یا `null`، `CommitAsync`، و ساخت نتیجه **بعد از** Commit (data-model.md §3)
-- [ ] T056 [US3] `Api/Endpoints/Orders/CancelOrderRequest.cs` و `Api/Endpoints/Orders/OrderLifecycleResponse.cs` را بساز و `POST /{id}/cancel` را با بدنه `CancelOrderRequest?`، سقف 16 KB با `RequestSizeLimitAttribute`، `ETag` و متادیتای قرارداد در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن؛ هدر `ETag` را در `Api/OpenApi/OrderContractTransformer.cs` برای این عمل هم بگذار (پیش‌نیاز: T054، T055)
+- [x] T053 [P] [US3] در `Domain/States/CancelledOrderState.cs`، `Cancel` را با بدنه بی‌اثر Override کن. `Order` تغییر نمی‌کند (R9)
+- [x] T054 [P] [US3] `App/DTOs/Orders/OrderLifecycleResultDTO.cs`، `App/Features/Orders/Commands/CancelOrderCommand.cs` و `App/Features/Orders/Commands/CancelOrderCommandValidator.cs` را بساز؛ قیدها طبق `data-model.md` `CancelOrderCommand.OrderId` و `CancelOrderCommand.Reason`، با ثابت عمومی `MaxReasonLength`. خطای شناسه مثل T025 زیر `Id` است. `ExpectedVersion` در US5 اضافه می‌شود
+- [x] T055 [US3] `App/Features/Orders/Commands/CancelOrderCommandHandler.cs` را بساز: بارگذاری، `OrderNotFoundException`، `order.Cancel` با دلیل Trimشده یا `null`، `CommitAsync`، و ساخت نتیجه **بعد از** Commit (data-model.md §3)
+- [x] T056 [US3] `Api/Endpoints/Orders/CancelOrderRequest.cs` و `Api/Endpoints/Orders/OrderLifecycleResponse.cs` را بساز و `POST /{id}/cancel` را با بدنه `CancelOrderRequest?`، سقف 16 KB با `RequestSizeLimitAttribute`، `ETag` و متادیتای قرارداد در `Api/Endpoints/Orders/OrdersEndpoints.cs` اضافه کن؛ هدر `ETag` را در `Api/OpenApi/OrderContractTransformer.cs` برای این عمل هم بگذار (پیش‌نیاز: T054، T055)
 
 **Checkpoint گروه 6**: کل Solution سبز؛ US3 مستقل کار می‌کند. پیشنهاد Commit: `feat(ordering-api): cancel an order, repeating a cancel is a no-op`
 

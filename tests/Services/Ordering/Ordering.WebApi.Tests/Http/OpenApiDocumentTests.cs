@@ -71,6 +71,20 @@ public class OpenApiDocumentTests(OpenApiDocumentTests.DevelopmentFactory factor
     }
 
     [Fact]
+    public async Task CancelOrder_is_internal_with_an_optional_body_an_ETag_and_its_responses()
+    {
+        var operation = await OperationAsync(factory.CreateClient(), "/api/orders/{id}/cancel", "post");
+
+        AssertInternal(operation, "CancelOrder");
+        AssertOrderId(operation);
+        var body = operation.GetProperty("requestBody");
+        Assert.False(body.TryGetProperty("required", out var required) && required.GetBoolean());
+        Assert.True(body.GetProperty("content").TryGetProperty("application/json", out _));
+        AssertETag(operation);
+        AssertResponses(operation, "200", "400", "404", "409", "413", "422", "500");   // 412 and If-Match come with US5
+    }
+
+    [Fact]
     public async Task GetCustomerOrders_is_internal_warns_about_customerId_and_documents_its_paging_and_responses()
     {
         var operation = await OperationAsync(factory.CreateClient(), "/api/orders", "get");

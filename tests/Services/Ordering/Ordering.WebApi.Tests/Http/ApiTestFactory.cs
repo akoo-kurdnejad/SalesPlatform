@@ -14,6 +14,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Ordering.ApplicationService.DTOs.Orders;
 using Ordering.ApplicationService.Exceptions;
+using Ordering.ApplicationService.Features.Orders.Commands;
 using Ordering.Domain.Models.Orders.Enums;
 using Ordering.Domain.Models.Orders.Exception;
 using OrderingDomainException = Ordering.Domain.Models.Orders.Exception.DomainException;
@@ -60,6 +61,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
                 "Mouse", 100m, "IRR", 3, 300m)
         ],
         Version: 7);
+
+    /// <summary>Version in the result of every cancel or confirm; becomes the ETag of the response.</summary>
+    public const long LifecycleVersion = 5;
 
     /// <summary>The answer to every query for a customer's orders: page 2 of 3 orders, with one order on it.</summary>
     public static readonly OrderSummaryPageDTO StoredPage = new(
@@ -124,6 +128,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
     /// <summary>
     /// "replay" marks the request as replayed; a key from <see cref="Failures"/> throws; anything else succeeds.
+    /// A cancel succeeds with the order cancelled at <see cref="LifecycleVersion"/>.
     /// </summary>
     private sealed class ScriptedCommandBus(IdempotencyContext idempotencyContext, ConcurrentQueue<object> dispatched) : ICommandBus
     {
@@ -135,6 +140,9 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             where TCommand : ICommand<TResult>
         {
             dispatched.Enqueue(command!);
+            if (command is CancelOrderCommand cancel)
+                return Task.FromResult((TResult)(object)new OrderLifecycleResultDTO(cancel.OrderId, "Cancelled", LifecycleVersion));
+
             var key = command is IIdempotentCommand idempotent ? idempotent.IdempotencyKey : null;
 
             if (key is not null && Failures.TryGetValue(key, out var failure))

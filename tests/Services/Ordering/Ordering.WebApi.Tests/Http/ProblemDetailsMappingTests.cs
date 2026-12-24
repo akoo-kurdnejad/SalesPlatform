@@ -230,12 +230,4 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
             Assert.Equal(expectedType, root.GetProperty("type").GetString());
         return problem;
     }
-
-    /// <summary>A stream without a length, so HttpClient cannot send a Content-Length.</summary>
-    private sealed class NonSeekableStream(byte[] data) : MemoryStream(data)
-    {
-        public override bool CanSeek => false;
-
-        public override long Length => throw new NotSupportedException();
-    }
 }

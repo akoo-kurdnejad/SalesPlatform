@@ -163,6 +163,19 @@ public class CompositionRootTests : IClassFixture<CompositionRootTests.OrderingA
     }
 
     [Fact]
+    public void CancelOrder_handler_chain_is_validation_then_the_handler_without_idempotency()
+    {
+        // A cancel is not an IIdempotentCommand: repeating it is safe because the state itself makes it a no-op (R9).
+        using var scope = _factory.Services.CreateScope();
+
+        var chain = HandlerChain(scope.ServiceProvider.GetRequiredService<ICommandHandler<CancelOrderCommand, OrderLifecycleResultDTO>>());
+
+        Assert.Equal(
+            [typeof(ValidationCommandHandlerDecorator<CancelOrderCommand, OrderLifecycleResultDTO>), typeof(CancelOrderCommandHandler)],
+            chain.Select(h => h.GetType()));
+    }
+
+    [Fact]
     public void GetCustomerOrders_handler_chain_is_validation_then_the_handler()
     {
         using var scope = _factory.Services.CreateScope();

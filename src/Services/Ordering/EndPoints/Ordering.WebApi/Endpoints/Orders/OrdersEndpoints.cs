@@ -21,6 +21,7 @@ internal static class OrdersEndpoints
 
     public const string GetOrderByIdName = "GetOrderById";
     public const string GetCustomerOrdersName = "GetCustomerOrders";
+    public const string CancelOrderName = "CancelOrder";
 
     /// <summary>Query string parameters of the customer order list; also the keys of their errors.</summary>
     public const string CustomerIdParameter = "customerId";
@@ -32,6 +33,12 @@ internal static class OrdersEndpoints
     /// about 40 KB of JSON; anything far beyond it is refused with 413 before it is parsed (ADR-0017 Amendment 1).
     /// </summary>
     public const long MaxRequestBodyBytes = 256 * 1024;
+
+    /// <summary>
+    /// Body size cap of POST /api/orders/{id}/cancel. The longest valid reason, every character escaped by JSON, is about
+    /// 3 KB (R11); anything beyond 16 KB is refused with 413 before it is parsed (ADR-0017 Amendment 1).
+    /// </summary>
+    public const long MaxCancelRequestBodyBytes = 16 * 1024;
 
     private const string MalformedOrderId = "شناسه سفارش باید یک UUID معتبر باشد.";
     private const string MalformedCustomerId = "شناسه مشتری باید یک UUID معتبر باشد.";
@@ -78,7 +85,42 @@ internal static class OrdersEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
+        orders.MapPost("/{id}/cancel", CancelOrderAsync)
+            .WithName(CancelOrderName)
+            .WithSummary("Cancel an order (internal callers only)")
+            .WithDescription(
+                "داخلی و بدون احراز هویت: هر فراخواننده‌ای هر سفارشی را لغو می‌کند. نباید از طریق Gateway در دسترس کلاینت عمومی قرار گیرد. " +
+                "از Pending و Confirmed مجاز است. لغو سفارش لغوشده موفقیت بی‌اثر است: بدون رویداد دوم، و دلیل اول می‌ماند. " +
+                "Idempotency-Key لازم نیست.")
+            .WithMetadata(new InternalEndpointAttribute(), new RequestSizeLimitAttribute(MaxCancelRequestBodyBytes))
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
+
         return endpoints;
+    }
+
+    // The body is optional: none, {} and a null reason all mean no reason (R11). The ETag is the version after the cancel,
+    // also when it was a no-op.
+    private static async Task<Ok<OrderLifecycleResponse>> CancelOrderAsync(
+        string id,
+        CancelOrderRequest? request,
+        ICommandBus commandBus,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var format = new RequestFormat();
+        var orderId = format.ToGuid(id, IdParameter, MalformedOrderId);
+        format.ThrowIfInvalid();
+
+        var result = await commandBus.DispatchAsync<CancelOrderCommand, OrderLifecycleResultDTO>(
+            new CancelOrderCommand(orderId, request?.Reason), cancellationToken);
+
+        httpContext.Response.Headers.ETag = OrderETag.Format(result.Version);
+        return TypedResults.Ok(OrderLifecycleResponse.From(result));
     }
 
     // All three values are strings: a malformed one is a 400 under its own name, together with the others (RequestFormat).

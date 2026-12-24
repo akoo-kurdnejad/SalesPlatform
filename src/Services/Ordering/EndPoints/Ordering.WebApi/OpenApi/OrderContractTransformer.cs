@@ -16,7 +16,7 @@ namespace Ordering.WebApi.OpenApi;
 /// </summary>
 internal sealed class OrderContractTransformer : IOpenApiOperationTransformer
 {
-    private static readonly HashSet<string> OperationsWithETag = [OrdersEndpoints.GetOrderByIdName];
+    private static readonly HashSet<string> OperationsWithETag = [OrdersEndpoints.GetOrderByIdName, OrdersEndpoints.CancelOrderName];
 
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {

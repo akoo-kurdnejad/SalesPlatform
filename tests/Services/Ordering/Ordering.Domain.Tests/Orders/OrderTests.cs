@@ -170,6 +170,31 @@ public class OrderTests
     }
 
     [Fact]
+    public void Cancelling_a_cancelled_order_again_is_a_no_op_and_keeps_the_first_reason()
+    {
+        // ADR-0011 Amendment 3: a repeated cancel succeeds without a second event; the reason lives only in the event.
+        var order = OrderMother.PendingOrder();
+        order.Cancel("first reason");
+
+        order.Cancel("second reason");
+
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+        var cancelled = Assert.Single(((IAggregateRoot)order).DomainEvents.OfType<OrderCancelledDomainEvent>());
+        Assert.Equal("first reason", cancelled.reason);
+    }
+
+    [Fact]
+    public void Cancelling_a_loaded_cancelled_order_raises_no_event()
+    {
+        var order = OrderMother.Materialized(OrderStatus.Cancelled);
+
+        order.Cancel("again");
+
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+        Assert.Empty(((IAggregateRoot)order).DomainEvents);
+    }
+
+    [Fact]
     public void Cancelled_order_cannot_be_confirmed()
     {
         var order = OrderMother.PendingOrder();
@@ -229,7 +254,7 @@ public class MaterializedOrderStateTests
 
         { OrderStatus.Cancelled, Operation.AddItem, null },
         { OrderStatus.Cancelled, Operation.Confirm, null },
-        { OrderStatus.Cancelled, Operation.Cancel,  null },
+        { OrderStatus.Cancelled, Operation.Cancel,  OrderStatus.Cancelled },   // no-op (ADR-0011 Amendment 3)
         { OrderStatus.Cancelled, Operation.Reject,  null },
 
         { OrderStatus.Rejected,  Operation.AddItem, null },
