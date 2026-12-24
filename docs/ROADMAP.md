@@ -161,8 +161,8 @@ Notification، Fulfillment، Customer؛ Read model با MongoDB فقط جایی 
 | 6 و 7 | SLO، Circuit breaker، Backpressure، Load test | k6، Kubernetes (اختیاری) |
 
 **تقسیم کار (تصمیم مالک، 2026-12-24):**
-- **مالک خودش می‌نویسد:** بخش‌های اصلی هر فاز، مثل Outbox publisher، Inbox، Saga و Consumer کافکا. ابزار فقط راهنمایی و Review می‌کند.
-- **ابزار می‌نویسد:** کار تکراری، مثل DTO، پیکربندی و تست‌های مشابه؛ مالک Review می‌کند.
+- **مالک خودش می‌نویسد:** بخش‌های اصلی هر فاز، مثل Outbox publisher، Inbox، Saga و Consumer کافکا؛ و سناریوهای شکستی که باید تست شوند. ابزار فقط راهنمایی و Review می‌کند.
+- **ابزار می‌نویسد:** کد همه تست‌ها و کار تکراری، مثل DTO، پیکربندی، Migration و Endpoint؛ مالک Review می‌کند.
 
 **روال هر جلسه:** مفهوم و Trade-off روی کد خود پروژه → تصمیم و ADR → پیاده‌سازی → خراب‌کردن عمدی (مثلاً قطع Broker وسط انتشار) → Review و چند سؤال در سطح مصاحبه معماری.
 

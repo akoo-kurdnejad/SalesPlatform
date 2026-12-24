@@ -169,6 +169,7 @@
 | فاز 3 | انتقال `AggregateVersionInterceptor` به `BuildingBlocks` یا Framework (همراه قالب مشترک سرویس‌ها). | با سرویس دوم (Catalog یا Inventory) همین منطق لازم می‌شود و نباید کپی شود. اگر `Version` به `AggregateRoot` در Framework منتقل شود (Framework 1.1.0)، Interceptor کنار آن قرار می‌گیرد. | Review T1 |
 | فاز 3 | ساخت Dictionary «(Entity type، مقدار کلید) → Entry» یک بار در هر `SaveChanges`، به‌جای جستجوی خطی در `FindTrackedPrincipal`. | الان برای هر Entry تغییرکرده کل Entryهای ردیابی‌شده پیمایش می‌شود: O(n²). برای Aggregateهای کوچک فعلی بی‌اثر است، اما در Batch یا Saga که چندین Aggregate در یک `DbContext` ردیابی می‌شوند گران می‌شود. | Review T1 |
 | فاز 1 (بعد از T3) | جداکردن `AutofacCommandBus` و `CqrsModule` به پروژه جدید **`Framework.Autofac`**. Framework.Application فقط Abstractionها (`ICommandBus`، Handlerها، Decorator، `IUnitOfWork`) را نگه دارد. | الان Framework.Application به Autofac وابسته است، پس هر مصرف‌کننده Abstractionها مجبور به Autofac است. با جداسازی، Architecture test «Framework.Application به Autofac وابسته نیست» ممکن می‌شود. Follow-up در [ADR-0012](../adr/0012-framework-monorepo-project-reference.md). | ادغام Framework، بخش 2 |
+| بعد از T5، قبل از پاک‌سازی Outbox (فاز 2.4) | ذخیره دلیل لغو و رد در خود `Order` (ستون nullable، مثلاً `CancellationReason`)، همراه Migration و ADR-0011 Amendment. سفارش‌های قبلی از Payload رویداد لغو در Outbox پر می‌شوند. | دلیل الان فقط در Payload رویداد است. Outbox صف موقت تحویل است و با پاک‌سازی آن دلیل برای همیشه گم می‌شود. | Review گروه 6 (Spec 002)؛ تصمیم مالک، 2026-12-24 |
 
 ---
 
