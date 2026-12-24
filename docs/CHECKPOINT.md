@@ -177,6 +177,10 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
   Migration `AddOrderVersionConcurrencyToken` (`ADD "Version" bigint NOT NULL DEFAULT 0`) روی `Ordering_DB` اعمال شده است (2026-12-03). هر چهار Migration اعمال شده‌اند.
 - [x] **Spec 002:** ردیف‌های خواندنی `OrderReadRow` و `OrderItemReadRow` (بدون Migration؛ `ReadRowModelTests` آن‌ها را با مدل نوشتن مقایسه می‌کند) و Migration `AddOrdersCustomerListIndex` (`CREATE INDEX CONCURRENTLY`، بیرون از تراکنش).
   این Migration روی `Ordering_DB` محلی اعمال شده است (2026-12-24).
+- [x] **دلیل لغو و رد در سفارش** ([ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 4، Backlog فاز 1): `Order.ClosureReason` فقط در گذار واقعی ثبت می‌شود؛
+  Trim، «خالی یعنی null» و سقف 500 در Aggregate (برای `Reject` از Saga هم). Migration `AddOrderClosureReason`: ستون nullable `varchar(500)` و backfill با SQL از
+  رویدادهای لغو و رد در Outbox، بدون تغییر `Version` و بی‌اثر در اجرای دوباره (`ClosureReasonBackfillTests` روی PostgreSQL). `GET /api/orders/{id}` فیلد `closureReason` دارد، فهرست نه.
+  **روی `Ordering_DB` محلی اعمال نشده است.**
 
 ### Ordering — WebApi / زیرساخت توسعه
 - [x] Host با Autofac، Health check PostgreSQL (`/health`)، OpenAPI، اجرای Migration در Development
@@ -187,6 +191,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - [x] **Spec 002 / T5** ([ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 2): `GET /api/orders/{id}` (با `ETag`)، `GET /api/orders?customerId=&page=&pageSize=`، `POST /api/orders/{id}/cancel` و `/confirm` (با `If-Match` اختیاری)، همه داخلی؛ 404 و 412 در زنجیره `IExceptionHandler`. مسیر نه‌مرحله‌ای در `Ordering.WebApi.http`.
 - [x] تست‌ها پس از Spec 002: **520 تست**، همه سبز با Docker (Domain 63، Framework.Domain 12، Framework.Application 42، ApplicationService 75، DataAccess 14، WebApi 117، Architecture 16، Framework.Architecture 9، Integration 172).
   Integration شامل قرارداد خطای هر هفت دسته از HTTP (400، 404، 409، 412، 413، 422، 500) و لغو و تأیید واقعاً هم‌زمان (یکی 200، دیگری 409) است.
+- [x] تست‌ها پس از دلیل لغو و رد: **547 تست**، همه سبز با Docker (Domain 82، Framework.Domain 12، Framework.Application 42، ApplicationService 76، DataAccess 15، WebApi 118، Architecture 16، Framework.Architecture 9، Integration 177).
 - [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` (فقط nuget.org؛ `nuget-local/` با ادغام Framework حذف شد)
 - [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
 - [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`b3b56b0` build، `89fddd5` fix، `ab839a9` test، `28705cb` docs). هر Commit جداگانه build و تست شده است.
@@ -210,7 +215,6 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - **`Ordering.DataAccess` به `Ordering.ApplicationService` وابسته است و باید بماند:** Query handlerها Queryها و DTOهای آن را می‌گیرند و برمی‌گردانند (ADR-0006). Self-test در `LayerDependencyTests` این وابستگی را می‌سنجد.
 - **امنیت:** قیمت و نام کالا از Request می‌آیند و Endpoint تا ساخت Basket/Pricing «داخلی» است.
 - **امنیت:** خواندن، فهرست، لغو و تأیید احراز هویت ندارند؛ هر فراخواننده‌ای هر سفارشی را می‌بیند یا تغییر می‌دهد و `customerId` از QueryString می‌آید (IDOR تا فاز 5). همه «داخلی» و با `x-internal` در OpenAPI.
-- **دلیل لغو** فقط در Payload رویداد Outbox است (Backlog phase-1).
 - **امنیت:** پسورد قدیمی Postgres که در تاریخچه git ریپوی عمومی است، از 2026-12-03 بی‌اعتبار است (Rotate شد، فاز 0.2).
 
 ---
