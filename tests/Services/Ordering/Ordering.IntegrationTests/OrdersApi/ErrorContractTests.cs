@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
+using Serilog.Events;
 using Ordering.Domain.Models.Orders.Enums;
 using Ordering.Domain.Models.Orders.Exception;
 using Ordering.IntegrationTests.Infrastructure;
@@ -30,7 +30,7 @@ public class ErrorContractTests(PostgresFixture fixture) : PostgresTestBase(fixt
     public async Task Error_has_the_problem_shape_a_traceId_and_no_internal_details(string category, int status, string type)
     {
         var id = await StoreAsync(Factory, NewOrder());
-        var logs = new CapturingLoggerProvider();
+        var logs = new CapturingLogSink();
         await using var host = Factory.WithTestHooks(logs);
 
         using var response = await SendAsync(category, host.CreateClient(), id);
@@ -43,8 +43,7 @@ public class ErrorContractTests(PostgresFixture fixture) : PostgresTestBase(fixt
         if (status == 500)
         {
             // Support can find the full exception by the traceId the caller got.
-            Assert.Contains(logs.Entries, e =>
-                e.Level == LogLevel.Error && e.Exception is UnsupportedOrderStatusException && e.Message.Contains(traceId));
+            Assert.Contains(logs.ForTrace(traceId), e => e.Level == LogEventLevel.Error && e.Exception is UnsupportedOrderStatusException);
         }
     }
 

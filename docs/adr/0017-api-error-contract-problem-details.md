@@ -1,6 +1,6 @@
 # ADR-0017: قرارداد خطای HTTP با ProblemDetails و Endpointها با Minimal API
 
-**وضعیت:** Accepted — با **Amendment 1** (2026-12-11): سقف بدنه و `payload-too-large`، و **Amendment 2** (2026-12-17، Accepted توسط مالک): `not-found` و `precondition-failed` (هر دو در انتهای همین سند).
+**وضعیت:** Accepted — با **Amendment 1** (2026-12-11): سقف بدنه و `payload-too-large`، و **Amendment 2** (2026-12-17، Accepted توسط مالک): `not-found` و `precondition-failed`، و **Amendment 3** (2026-12-24، Accepted توسط مالک): `traceId` فقط Trace ID خالص (همه در انتهای همین سند).
 **تاریخ:** 2026-12-04
 **تصمیم‌گیرنده:** مالک پروژه
 
@@ -198,3 +198,43 @@
 - [x] دو ثابت در `ProblemTypes` و دو `IExceptionHandler`
 - [x] افزودن `If-Match` به `ValidationExceptionHandler.HeaderFields`
 - [x] به‌روزرسانی جدول خطا در `.claude/rules/api.md`
+
+## Amendment 3 (2026-12-24): `traceId` فقط Trace ID خالص است
+
+**وضعیت:** Accepted (2026-12-24، مالک)
+**تصمیم‌گیرنده:** مالک پروژه
+**مرجع:** [ADR-0014](0014-observability-opentelemetry-serilog.md)، ROADMAP 1.11، [plan فاز 1](../plans/phase-1.md) T6
+**دامنه:** فقط **مقدار** `traceId` در بند 5 تصمیم اصلی و «Exception کامل با همان `traceId` لاگ می‌شود» در بند 4. این‌که هر پاسخ خطا `traceId` دارد، نام فیلد، URNها و بقیه قرارداد تغییری نمی‌کنند.
+
+### زمینه
+- بند 5 مقدار را `Activity.Current?.Id ?? HttpContext.TraceIdentifier` تعیین کرده است. `Activity.Id` در قالب W3C کل `traceparent` است: `00-<trace-id>-<span-id>-<flags>`.
+- Tempo یک Trace را با Trace ID (32 نویسه hex) پیدا می‌کند و Loki آن را در `trace_id` نگه می‌دارد. با مقدار فعلی، پشتیبانی باید رشته را دستی ببرد. Span ID داخل آن هم شناسه Span سرور است و برای فراخواننده معنایی ندارد.
+- با ADR-0014، لاگ خطای 500 را خود ASP.NET Core می‌نویسد و Trace ID روی رکورد لاگ است، نه در متن پیام.
+
+### تصمیم
+1. **مقدار**: اگر `Activity.Current` وجود دارد و قالب آن W3C است، `traceId` همان `Activity.TraceId.ToHexString()` است: دقیقاً 32 نویسه hex کوچک، بدون نسخه، Span ID یا Flags.
+2. **بدون Activity** (یا قالب غیر W3C): همان `HttpContext.TraceIdentifier`، مثل قبل.
+3. **لاگ خطای 500**: رکورد لاگ همان Trace ID را در فیلد Trace خود دارد (`trace_id` در Loki). پیام دیگر `traceId` را در متن تکرار نمی‌کند.
+4. اگر فراخواننده `traceparent` بفرستد، `traceId` پاسخ همان Trace ID اوست، چون Activity درخواست فرزند همان Trace است.
+
+### گزینه‌ها
+| گزینه | مزایا | معایب |
+|---|---|---|
+| **Trace ID خالص، Fallback به `TraceIdentifier` (انتخاب‌شده)** | مستقیم در Tempo و Loki جستجو می‌شود؛ همان مقدار لاگ؛ قالب ثابت | فراخواننده Span ID سرور را نمی‌بیند (لازم هم ندارد) |
+| نگه‌داشتن `Activity.Id` کامل | بدون تغییر | جستجو نیاز به بریدن دستی رشته دارد؛ مسئله ROADMAP 1.11 می‌ماند |
+| دو فیلد: `traceId` خالص و `traceparent` کامل | همه اطلاعات | فیلد اضافه بدون مصرف‌کننده؛ قرارداد بزرگ‌تر |
+| Fallback به مقدار ساختگی (Trace ID تصادفی) | قالب همیشه 32 hex | مقداری که در هیچ Trace یا لاگی پیدا نمی‌شود، گمراه‌کننده است |
+
+### پیامدها
+- **مثبت:** `traceId` پاسخ را می‌توان مستقیم در Grafana (Tempo: `/api/traces/<id>`، Loki: `| trace_id="<id>"`) جستجو کرد.
+- **منفی:** قالب مقدار عوض می‌شود. هر کلاینتی که `traceId` را به‌عنوان `traceparent` پارس می‌کرد می‌شکند. فعلاً همه فراخواننده‌ها داخلی‌اند و چنین کلاینتی نیست.
+- **منفی:** قالب `traceId` در دو حالت فرق دارد (32 hex یا `TraceIdentifier` مثل `0HN...:00000001`). فراخواننده نباید به قالب آن تکیه کند؛ فقط آن را گزارش دهد.
+- **بازبینی:** وقتی Gateway آمد، باید `traceparent` را منتقل کند تا `traceId` همان Trace سرتاسری باشد.
+
+### اعتبارسنجی
+- `ObservabilityTests` (Ordering.WebApi.Tests): با `traceparent` ارسالی، `traceId` پاسخ‌های 400 و 500 همان Trace ID است. بدون آن، 32 hex است و با Trace ID Span سرور یکی است.
+- لاگ Error درخواست 500 همان Trace ID را دارد (`LogEvent.TraceId`)، در تست WebApi و تست‌های Integration قرارداد خطا.
+
+### اقدامات
+- [x] `ProblemResponses.TraceId` با Trace ID خالص
+- [x] به‌روزرسانی [problem-types.md](../../specs/001-place-order-api/contracts/problem-types.md) و `.claude/rules/api.md` (بخش `api.md` در 2026-12-31 تکمیل شد: لاگ 500 را Middleware می‌نویسد و `traceId` در فیلد Trace آن است، نه در متن پیام)

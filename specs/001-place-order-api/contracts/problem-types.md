@@ -12,7 +12,7 @@
 | `type` | بله | یکی از URNهای جدول پایین؛ ثابت و بخشی از قرارداد |
 | `title` | بله | خلاصه ثابت دسته |
 | `status` | بله | همان Status HTTP |
-| `traceId` | بله | شناسه پیگیری؛ همان مقداری که در لاگ سرور ثبت می‌شود (FR-013) |
+| `traceId` | بله | شناسه پیگیری؛ همان Trace ID که روی لاگ سرور و در Tempo/Loki هست (FR-013). 32 نویسه hex؛ بدون Activity همان `HttpContext.TraceIdentifier` ([ADR-0017](../../../docs/adr/0017-api-error-contract-problem-details.md) Amendment 3) |
 | `detail` | خیر | فقط برای 422؛ هرگز در 500 |
 | `errors` | فقط 400 اعتبارسنجی | `{ "<field path>": ["پیام فارسی", …] }` |
 
@@ -57,7 +57,7 @@
     "Idempotency-Key": ["کلید یکتای درخواست الزامی است."],
     "items[0].quantity": ["تعداد باید بزرگ‌تر از صفر باشد."]
   },
-  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
 }
 ```
 
@@ -69,7 +69,7 @@
   "title": "Idempotency key was already used with a different request.",
   "status": 422,
   "detail": "The idempotency key was already used for a different request by this customer.",
-  "traceId": "00-…"
+  "traceId": "4bf92f35…"
 }
 ```
 
@@ -80,7 +80,7 @@
   "type": "urn:salesplatform:problem:internal-error",
   "title": "An unexpected error occurred.",
   "status": 500,
-  "traceId": "00-…"
+  "traceId": "4bf92f35…"
 }
 ```
 

@@ -26,6 +26,12 @@ internal static class ProblemDetailsServiceCollectionExtensions
         // so they reach BadRequestExceptionHandler instead of ending as an empty 400.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
+        // .NET 10 suppresses the log, the HandledException event and error.type on http.server.request.duration for every
+        // exception an IExceptionHandler handled. Keep that for client errors only: a 5xx is logged at Error by the middleware
+        // and counted as an error in the metric (ADR-0014 §5).
+        services.Configure<ExceptionHandlerOptions>(options => options.SuppressDiagnosticsCallback =
+            context => context.HttpContext.Response.StatusCode < StatusCodes.Status500InternalServerError);
+
         return services;
     }
 }

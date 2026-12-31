@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
+using Serilog.Events;
 using Ordering.ApplicationService.Features.Orders.Commands;
 
 namespace Ordering.WebApi.Tests.Http;
@@ -148,8 +148,8 @@ public class ProblemDetailsMappingTests(ApiTestFactory factory) : IClassFixture<
             Assert.DoesNotContain(leak, raw, StringComparison.Ordinal);
 
         var traceId = problem.RootElement.GetProperty("traceId").GetString()!;
-        Assert.Contains(factory.Logs.Entries, e =>
-            e.Level == LogLevel.Error && e.Exception is not null && e.Message.Contains(traceId, StringComparison.Ordinal));
+        // ADR-0017 Amendment 3: the log record carries the same trace id (Loki: trace_id), not the message text.
+        Assert.Contains(factory.Logs.ForTrace(traceId), e => e.Level == LogEventLevel.Error && e.Exception is not null);
     }
 
     // ---- request body size cap (ADR-0017 Amendment 1) ------------------------------------------------------------

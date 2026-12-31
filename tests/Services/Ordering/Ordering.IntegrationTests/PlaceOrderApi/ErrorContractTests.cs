@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging;
+using Serilog.Events;
 using Ordering.IntegrationTests.Infrastructure;
 using static Ordering.IntegrationTests.PlaceOrderApi.PlaceOrderRequests;
 
@@ -25,7 +25,7 @@ public class ErrorContractTests(PostgresFixture fixture) : PostgresTestBase(fixt
     [MemberData(nameof(Categories))]
     public async Task Error_has_the_problem_shape_a_traceId_and_no_internal_details(string category, int status, string type)
     {
-        var logs = new CapturingLoggerProvider();
+        var logs = new CapturingLogSink();
         var failing = new FailingSaveChangesInterceptor();
         await using var host = Factory.WithTestHooks(logs, failing);
         var client = host.CreateClient();
@@ -38,8 +38,7 @@ public class ErrorContractTests(PostgresFixture fixture) : PostgresTestBase(fixt
         if (status == 500)
         {
             // FR-013: support can find the full exception by the traceId the caller got.
-            Assert.Contains(logs.Entries, e =>
-                e.Level == LogLevel.Error && e.Exception is SimulatedStorageFailureException && e.Message.Contains(traceId));
+            Assert.Contains(logs.ForTrace(traceId), e => e.Level == LogEventLevel.Error && e.Exception is SimulatedStorageFailureException);
         }
     }
 

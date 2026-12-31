@@ -1,0 +1,25 @@
+# Local observability backend for development and demos (ADR-0014), not for production:
+# grafana/otel-lgtm = OpenTelemetry Collector + Tempo (traces) + Loki (logs) + Prometheus (metrics) + Grafana, in one container.
+# Separate from docker-compose.yml on purpose, so it can run next to an existing PostgreSQL.
+#
+#   docker compose -f deploy/docker-compose.observability.yml up -d
+#   dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi --launch-profile http-otlp
+#   Grafana: http://localhost:3000 (anonymous admin; local only)
+#
+# Ports listen on 127.0.0.1 only. Telemetry is kept in the volume until `docker compose ... down -v`.
+name: salesplatform-observability
+
+services:
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.44.0
+    container_name: salesplatform-otel-lgtm
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"     # Grafana (UI and datasource proxy API)
+      - "127.0.0.1:${OTLP_GRPC_PORT:-4317}:4317"   # OTLP gRPC: OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+      - "127.0.0.1:${OTLP_HTTP_PORT:-4318}:4318"   # OTLP HTTP (unused by the services, kept for tools)
+    volumes:
+      - otel-lgtm-data:/data
+    restart: unless-stopped
+
+volumes:
+  otel-lgtm-data:
