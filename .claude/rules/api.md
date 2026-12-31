@@ -4,11 +4,11 @@ paths:
 ---
 # HTTP API rules
 
-Why: [ADR-0017](../../docs/adr/0017-api-error-contract-problem-details.md), [ADR-0013](../../docs/adr/0013-idempotent-commands.md). Which exceptions may derive from `DomainException`: `domain.md`.
+Why: [ADR-0017](../../docs/adr/0017-api-error-contract-problem-details.md), [ADR-0013](../../docs/adr/0013-idempotent-commands.md), [ADR-0014](../../docs/adr/0014-observability-opentelemetry-serilog.md) (telemetry: export switch, sampling, `/health`, no personal data). Which exceptions may derive from `DomainException`: `domain.md`.
 
 ## Endpoints
 - Minimal API (`MapGroup` + `TypedResults`), no Controllers.
-- An endpoint only maps Request → Command or Query, dispatches through `ICommandBus` or `IQueryBus` and maps the result; no try/catch.
+- An endpoint only maps Request → Command or Query, dispatches through `ICommandBus` or `IQueryBus` and maps the result; no try/catch. Request and response are their own types; never bind a command as the body (ADR-0007).
 - Take a route id and a query-string number as `string` / `string?` (no `:guid` or `:int` constraint) and convert them with `Http/RequestFormat`. A malformed value is then a 400 under its own name, together with the request's other format errors, and never a 404 or an empty 400.
 - An endpoint that trusts caller data (price, name) is internal: add `InternalEndpointAttribute` (→ `x-internal` in OpenAPI) and say so in its description.
 - Cap the body per endpoint with `RequestSizeLimitAttribute` metadata, not globally (Amendment 1).

@@ -15,6 +15,7 @@ Why: [ADR-0008](../../docs/adr/0008-postgresql-efcore-database-per-service.md), 
 - Their configurations live apart, in `Queries/Configuration/`, and write out every column's name and type; they must equal the write model's configuration.
 - **A column change touches both models in the same change:** the write configuration and the read row with its configuration. `ReadRowModelTests` (DataAccess.Tests) compares them, and `has-pending-model-changes` must stay empty: a change there means a read row is mapped wrong.
 - Read with `AsNoTracking()` and `Select` straight into the DTO, in one SQL command where the result must be consistent (details and its ETag).
+- **`Ordering.DataAccess` depends on `Ordering.ApplicationService` on purpose; keep it:** query handlers take its queries and return its DTOs. A self-test in `LayerDependencyTests` expects this dependency.
 
 ## Data migrations (backfill)
 - A backfill the model cannot express is hand-written SQL in the generated migration (`migrationBuilder.Sql`), kept as a `public const` on the migration class so a test can run it again. Example: `AddOrderClosureReason.BackfillSql`.

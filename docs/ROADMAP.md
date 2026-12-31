@@ -1,12 +1,20 @@
 # SalesPlatform — Roadmap
 
-> نقشه راه مرحله‌به‌مرحله. وضعیت جاری و جزئیات فاز فعال در [CHECKPOINT.md](CHECKPOINT.md)؛ دلیل تصمیم‌ها در [adr/](adr/README.md).
+> نقشه راه مرحله‌به‌مرحله. قدم بعدی و محدودیت‌های شناخته‌شده در [CHECKPOINT.md](CHECKPOINT.md)؛ دلیل تصمیم‌ها در [adr/](adr/README.md).
 > هر فاز یک **Definition of Done** دارد؛ فاز بعدی فقط وقتی شروع می‌شود که DoD فاز قبل برقرار باشد.
 > هر تصمیم معماری جدید = یک ADR قبل از پیاده‌سازی.
 
 - **تاریخ تدوین:** 2026-12-03
 - **آخرین بازبینی:** 2026-12-24 — پیش‌نیازهای قرارداد رویداد (2.0)، Inventory حداقلی در فاز 2، فاز 4.5 (Kafka) و مسیر یادگیری. شماره فازهای قبلی عوض نشد، چون ADRها و Specها به آن‌ها ارجاع می‌دهند.
 - **فرض پایه:** پروژه یادگیری بلندمدت (ADR-0002). اگر هدف به محصول تجاری تغییر کند، این Roadmap بازنویسی می‌شود.
+
+## هدف پروژه
+پروژه تمرینی بلندمدت برای یادگیری و پیاده‌سازی؛ هدف دوم، نمونه‌کار حرفه‌ای (Track Portfolio، پایین همین سند). Bounded Contextها در [ADR-0002](adr/0002-microservices-by-bounded-context.md).
+
+- **طراحی:** DDD (Bounded Context، Aggregate Root، Entity، Value Object)، Clean Architecture، CQRS، Microservices
+- **ارتباط و سازگاری داده:** REST، gRPC، RabbitMQ، Outbox / Inbox، Saga، Eventual Consistency
+- **داده و زیرساخت:** PostgreSQL، MongoDB، Redis، Ocelot، Docker / Docker Compose
+- **عملیات:** Observability، Resilience
 
 ---
 
@@ -144,7 +152,7 @@ Notification، Fulfillment، Customer؛ Read model با MongoDB فقط جایی 
 ---
 
 ## روال کار هر مرحله
-1. خواندن کد و CHECKPOINT → 2. طراحی کوتاه (+ADR اگر تصمیم معماری است) → 3. پیاده‌سازی با تست → 4. `dotnet build` / `dotnet test` → 5. Commit → 6. به‌روزرسانی CHECKPOINT و تیک‌زدن این فایل.
+1. خواندن CHECKPOINT و کد مربوط → 2. طراحی کوتاه (+ADR اگر تصمیم معماری است) → 3. پیاده‌سازی با تست → 4. `dotnet build` / `dotnet test` → 5. جایگزین‌کردن متن CHECKPOINT ([قواعد](#روش-کار-ترکیبی)) و تیک‌زدن این فایل → 6. Commit.
 
 ---
 
@@ -188,5 +196,9 @@ Notification، Fulfillment، Customer؛ Read model با MongoDB فقط جایی 
 - **چت Project «SalesPlatform» در Claude:** برنامه‌ریزی، طراحی، پیش‌نویس ADR، Review کد و پیشرفت.
 - **Claude Code داخل Repo:** پیاده‌سازی طبق [تقسیم کار](#مسیر-یادگیری)، Build، تست، Migration.
 - **Git workflow:** هر Task در یک Branch جدید از `master` (`feature/phase<N>-t<M>-<slug>`). Claude Code تغییرات را **Commit نمی‌کند**؛ مالک پروژه Code review، Commit و Merge را انجام می‌دهد.
-- **منبع حقیقت مشترک:** همین فایل + `CHECKPOINT.md` + git log. هر Task در Claude Code با به‌روزرسانی CHECKPOINT و Commit تمام می‌شود تا چت برنامه‌ریزی از همان نقطه ادامه دهد.
+- **منبع حقیقت مشترک:** همین فایل (هدف و فازها) + `CHECKPOINT.md` (قدم بعدی) + `git status` و `git log` (وضعیت کار). هر Task با به‌روزرسانی CHECKPOINT تمام می‌شود تا چت برنامه‌ریزی از همان نقطه ادامه دهد.
+- **قواعد نگهداری `CHECKPOINT.md`** (حداکثر 40 خط؛ فقط چیزی که از git معلوم نیست):
+  - متن با هر Task **جایگزین** می‌شود، نه اضافه. Task تمام‌شده از فایل حذف می‌شود.
+  - نام Branch، شماره Commit و وضعیت Commit، Review یا Merge در آن نمی‌آید.
+  - «قدم بعدی» طوری نوشته می‌شود که **بعد از Merge** همان Branch درست باشد.
 

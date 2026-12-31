@@ -47,7 +47,7 @@ Add a runnable sample to `Ordering.WebApi.http`.
 
 ## 6. Documents
 - Feature from Spec Kit: update its `contracts/` in the same change (OpenAPI file; `problem-types.md` only after an accepted amendment). Contract and generated OpenAPI must agree.
-- Update "Current state" / "Open items" in CLAUDE.md if they are no longer true.
+- Update `docs/CHECKPOINT.md` if its next step or a known limitation is no longer true (replace, do not add).
 - A persisted model change needs a migration: `/add-migration <Name>`.
 
 ## 7. Finish
