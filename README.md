@@ -1,7 +1,7 @@
 # SalesPlatform
 
 An e-commerce platform built as a long-term practice ground for **DDD, Clean Architecture, CQRS and microservices** on .NET 10.
-Project vision, bounded contexts and roadmap: [docs/CHECKPOINT.md](docs/CHECKPOINT.md).
+Goal and roadmap: [docs/ROADMAP.md](docs/ROADMAP.md). Next step and known limitations: [docs/CHECKPOINT.md](docs/CHECKPOINT.md). Architecture decisions: [docs/adr/](docs/adr/README.md).
 
 | Bounded context | Status |
 |---|---|

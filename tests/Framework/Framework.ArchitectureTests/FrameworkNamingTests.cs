@@ -10,7 +10,7 @@ namespace Framework.ArchitectureTests;
 /// </summary>
 public partial class FrameworkNamingTests
 {
-    /// <summary>The bounded contexts of docs/CHECKPOINT.md (ADR-0002).</summary>
+    /// <summary>The bounded contexts of ADR-0002 (docs/adr/0002-microservices-by-bounded-context.md).</summary>
     [GeneratedRegex("Ordering|Catalog|Inventory|Payment|Basket|Pricing|Fulfillment|Notification|Customer|Identity")]
     private static partial Regex BoundedContextName();
 

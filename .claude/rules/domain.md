@@ -9,8 +9,8 @@ Why: [ADR-0004](../../docs/adr/0004-ddd-tactical-patterns.md), [ADR-0007](../../
 
 ## Building blocks (Framework.Domain, `FrameworkDomainLibrary`)
 - `Entity<TId>`, `ValueObject` (`GetEqualityComponents`), `Id<T>`, `IBusinessRule`, `BusinessRuleGuard`, `BusinessRuleValidationException`, `DomainException`.
-- `AggregateRoot<TId>`: `RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `SequenceNumber`. It has **no `Version`**; `Order.Version` is defined in the Ordering domain.
-- `IDomainEvent`/`DomainEvent`: `EventId`, `OccurredOnUtc`.
+- `AggregateRoot<TId>`: `RaiseDomainEvent`, `IAggregateRoot.DomainEvents/ClearDomainEvents`, `SequenceNumber` (not persisted: it restarts from zero after a load, so do not rely on it for event order). It has **no `Version`**; `Order.Version` is defined in the Ordering domain.
+- `IDomainEvent`/`DomainEvent`: `EventId`, `OccurredOnUtc`, `Version` (of the event, default 1; not the aggregate's), `SequenceNumber`.
 
 ## Aggregates and events
 - Aggregates: private ctor for EF + private ctor with invariants + static `Create(...)` factory. Strongly-typed ids (`OrderId : Id<Guid>`).
