@@ -13,7 +13,8 @@ Vision, bounded contexts and the roadmap live in [docs/CHECKPOINT.md](docs/CHECK
   - `GET /api/orders/{id}`: one order with an `ETag` (its version) and its `closureReason` (null without one); `GET /api/orders?customerId=&page=&pageSize=`: a customer's orders, newest first.
   - `POST /api/orders/{id}/cancel` (optional reason) and `POST /api/orders/{id}/confirm`: repeating either is a no-op; optional `If-Match` (412 on another version).
 - Query side: `IQueryBus` (`AutofacQueryBus`) with a validation decorator; query handlers in `Ordering.DataAccess/Queries` read flat read rows, never the aggregate (ADR-0006).
-- No message broker yet. Next: phase 1 / T6 (`docs/plans/phase-1.md`).
+- **Observability (phase 1 T6, ADR-0014; ADR-0017 Amendment 3):** OpenTelemetry for traces and metrics (ASP.NET Core, HttpClient, Npgsql) and Serilog for logs, all to one OTLP endpoint. Export is on only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `/health` has no spans and no request log. ProblemDetails `traceId` is the bare W3C trace id. Sampling ratio from `Observability:TraceSamplingRatio`, a value outside `[0, 1]` or NaN stops the startup.
+- No message broker yet. Next: phase 1 portfolio output, then phase 2 (outbox publisher, RabbitMQ; `docs/ROADMAP.md`).
 - **Spec 001 (`specs/001-place-order-api/`, phase 1 T3+T4) is implemented.** Design: ADR-0013, ADR-0017 (with Amendment 1: 413) and ADR-0011 Amendment 2; HTTP contract: its `contracts/`.
 - **Spec 002 (`specs/002-order-queries-lifecycle/`, phase 1 T5) is implemented.** Design: ADR-0006, ADR-0011 Amendment 3 (a transition to the current status is a no-op) and ADR-0017 Amendment 2 (404, 412); HTTP contract: its `contracts/`.
 - **The cancel or reject reason is stored on the order** (`Order.ClosureReason`, ADR-0011 Amendment 4); migration `AddOrderClosureReason` backfills it from the outbox. Not yet applied to the local database.
@@ -40,16 +41,19 @@ src/Services/Ordering/
                                 (id/query formats, `ETag`, `If-Match`)
     Http/                       `RequestBodySizeLimitMiddleware` (per-endpoint cap, also under TestServer), `OrderETag`,
                                 `RequestFormat` (string → Guid/int, all format errors in one 400)
+    Observability/              `AddOrderingObservability()` (OTel, Serilog, sampler), `ObservabilitySettings`
 tests/Framework/                Framework.Domain.Tests, Framework.Application.Tests (no DB), Framework.ArchitectureTests
 tests/Services/Ordering/        xUnit; only IntegrationTests uses a database
   Ordering.Domain.Tests              domain model, state per persisted status
   Ordering.ApplicationService.Tests  validators
   Ordering.DataAccess.Tests          DI wiring, outbox interceptor, EF model rules, read rows vs write model (no InMemory)
-  Ordering.WebApi.Tests              real host + composition root, exception→ProblemDetails mapping, OpenAPI
+  Ordering.WebApi.Tests              real host + composition root, exception→ProblemDetails mapping, OpenAPI,
+                                     telemetry with in-memory exporters (sampling, settings, no personal data)
   Ordering.ArchitectureTests         layer dependencies (ArchUnitNET), no DTOs in Domain's public surface, query handlers never use the aggregate
   Ordering.IntegrationTests          everything that needs PostgreSQL. Needs Docker: one Testcontainers container
                                      (postgres:17-alpine) per run, migrations once, Respawn reset before each test
-deploy/                         docker-compose for local infra
+deploy/                         docker-compose for local infra; docker-compose.observability.yml: grafana/otel-lgtm (pinned),
+                                ports on 127.0.0.1 only (Grafana 3000, OTLP 4317/4318), for dev and demo only
 ```
 Dependency direction: WebApi → DataAccess → ApplicationService → Domain. Domain never references outer layers.
 Services reference the framework with `ProjectReference` (Ordering.Domain → Framework.Domain, Ordering.ApplicationService → Framework.Application).
@@ -67,6 +71,8 @@ dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName!~Ordering.Integrati
 dotnet test  SalesPlatform.slnx --filter "FullyQualifiedName~Framework."                    # framework tests only
 dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi        # http://localhost:5278, /health, /openapi/v1.json
 docker compose -f deploy/docker-compose.yml up -d                           # fresh machine only
+docker compose -f deploy/docker-compose.observability.yml up -d             # Grafana + Tempo/Loki/Prometheus, http://localhost:3000
+dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi --launch-profile http-otlp   # same app, exports to localhost:4317
 dotnet pack  src/Framework/Framework.Application -c Release -o ./artifacts  # only if a NuGet package is ever needed again
 
 # Guard tests — run them after changing a hook

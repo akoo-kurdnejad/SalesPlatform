@@ -2,7 +2,7 @@
 
 > **AI Continuation Instructions:** Read this file as the single source of truth for project vision, architectural boundaries, custom Framework contracts, completed milestones, and active implementation phase. Do not restart from scratch or re-litigate settled design choices (reasoning: [adr/](adr/README.md)). Resume directly from the active phase and next step in [ROADMAP.md](ROADMAP.md). Respond in Persian.
 
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-31
 - **Active Bounded Context:** `Ordering`
 - **Current Phase:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)).
   - ✅ T1 (State + Concurrency)، ✅ T2 (زیرساخت تست)، ✅ ادغام Framework در Monorepo (بخش 1 و 2، [ADR-0012](adr/0012-framework-monorepo-project-reference.md))، ✅ راه‌اندازی Spec Kit 1.4.7 و Constitution v1.0.0: همه در `master`.
@@ -12,18 +12,23 @@
     - [ADR-0013](adr/0013-idempotent-commands.md) (Idempotency) و [ADR-0017](adr/0017-api-error-contract-problem-details.md) (قرارداد خطای HTTP و Minimal API): Accepted.
     - [ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 2: `UnsupportedOrderStatusException` → 500.
     - **پیاده‌سازی:** ✅ T001 و گروه 1 (Domain و قواعد ورودی؛ Commit `fc2698e`). ✅ گروه 2 (T012–T022، Framework Idempotency: `IIdempotentCommand`، Fingerprint، `IdempotencyContext`، `IIdempotencyStore`، Decorator و ثبت در `CqrsModule` با زنجیره Validation → Idempotency → Handler؛ Commit `08c9f52`). ✅ گروه 3 (T023–T039: `PlaceOrderCommand` Idempotent با قاعده `Idempotency-Key`، جدول `IdempotencyRecords` و Migration `AddIdempotencyRecords`، `IdempotencyStore`، `UnitOfWork` با ذخیره اتمیک سابقه و ترجمه `23505`؛ Commit `fa7569e`). ✅ گروه 4 (T040–T056: `POST /api/orders` با Minimal API، زنجیره `IExceptionHandler` و ProblemDetails با `traceId`، سقف بدنه 256 KB با 413 طبق [ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 1، `x-internal` در OpenAPI؛ `Controllers/` حذف شد؛ Commit `77bf420`). ✅ گروه 5 (T057–T068: تست‌های HTTP روی PostgreSQL برای Story 1 تا 6 و SC-001 تا SC-004؛ SC-001 با 10 درخواست هم‌زمان و مسیر Conflict قطعی؛ Commit `573ed5f`). هیچ باگ تولیدی پیدا نشد. Build و Test کل Solution با Docker سبز (261 تست). ✅ گروه 6 (مستندات، T069–T074).
-  - ✅ **Spec 002** (T5، خواندن سفارش، فهرست سفارش‌های مشتری، لغو و تأیید) با Spec Kit طبق [ADR-0018](adr/0018-spec-driven-development-with-spec-kit.md)، روی Branch `feature/phase1-t5-order-queries-lifecycle`؛ هنوز Merge نشده.
+  - ✅ **Spec 002** (T5، خواندن سفارش، فهرست سفارش‌های مشتری، لغو و تأیید) با Spec Kit طبق [ADR-0018](adr/0018-spec-driven-development-with-spec-kit.md)، در `master` Merge شده (PR #1). دلیل لغو و رد روی سفارش (ADR-0011 Amendment 4) هم Merge شده (PR #2).
     - Spec، Plan و Tasks: [`specs/002-order-queries-lifecycle/`](../specs/002-order-queries-lifecycle/) (نُه گروه).
     - [ADR-0011](adr/0011-order-lifecycle-state-pattern.md) Amendment 3 (گذار به وضعیت فعلی بی‌اثر است؛ ترتیب بررسی `If-Match`) و [ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 2 (404 و 412): Accepted.
-    - **پیاده‌سازی:** ✅ گروه 1 (Query bus و Decorator اعتبارسنجی Query در Framework؛ `92aea53`). ✅ گروه 2 (404 و 412؛ `a95514f`). ✅ گروه 3 (ردیف‌های خواندنی؛ `9286b5e`). ✅ گروه 4 (`GET /api/orders/{id}` با `ETag`؛ `83681a4`). ✅ گروه 5 (Index `IX_Orders_CustomerId_CreatedAt_Id` با `CREATE INDEX CONCURRENTLY`، `87c10f7`؛ فهرست صفحه‌بندی‌شده، `49a29b5`). ✅ گروه 6 (لغو؛ `1f21225`). ✅ گروه 7 (تأیید؛ `e95263f`). ✅ گروه 8 (`If-Match` اختیاری و تست هم‌زمانی؛ `1ba7560`). ✅ گروه 9 (قرارداد خطا از HTTP و مستندات؛ در انتظار Review و Commit مالک).
+    - **پیاده‌سازی:** ✅ گروه 1 (Query bus و Decorator اعتبارسنجی Query در Framework؛ `92aea53`). ✅ گروه 2 (404 و 412؛ `a95514f`). ✅ گروه 3 (ردیف‌های خواندنی؛ `9286b5e`). ✅ گروه 4 (`GET /api/orders/{id}` با `ETag`؛ `83681a4`). ✅ گروه 5 (Index `IX_Orders_CustomerId_CreatedAt_Id` با `CREATE INDEX CONCURRENTLY`، `87c10f7`؛ فهرست صفحه‌بندی‌شده، `49a29b5`). ✅ گروه 6 (لغو؛ `1f21225`). ✅ گروه 7 (تأیید؛ `e95263f`). ✅ گروه 8 (`If-Match` اختیاری و تست هم‌زمانی؛ `1ba7560`). ✅ گروه 9 (قرارداد خطا از HTTP و مستندات).
+  - ✅ **T6** (Observability پایه) روی Branch `feature/phase1-t6-observability`؛ هنوز Commit نشده.
+    - [ADR-0014](adr/0014-observability-opentelemetry-serilog.md) (OpenTelemetry برای Trace و Metric، Serilog برای Log، یک مقصد OTLP) و [ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 3 (`traceId` خالص).
+    - کد در `Ordering.WebApi/Observability`. ارسال فقط با `OTEL_EXPORTER_OTLP_ENDPOINT` روشن می‌شود. Backend محلی: `deploy/docker-compose.observability.yml` (`grafana/otel-lgtm:0.44.0`) و Launch profile `http-otlp`.
+    - Sampler: والد راه دور با پرچم `00` هم با همان نسبت تصمیم گرفته می‌شود (ADR-0014 بند 2). `NaN` برای نسبت، Startup را متوقف می‌کند.
+    - DoD روی otel-lgtm واقعی و سنجش Index با یک میلیون سفارش و `EXPLAIN (ANALYZE, BUFFERS)` در [plan فاز 1](plans/phase-1.md) ثبت شده است (2026-12-31).
   - **قدم بعدی دقیق:**
-    1. Review و Commit گروه 9 Spec 002، سپس Merge Branch T5 در `master`.
-    2. شروع T6 (Observability پایه) روی Branch جدید از `master`.
+    1. Review و Commit T6، سپس Merge در `master`.
+    2. خروجی Portfolio پایان فاز 1 ([plan](plans/phase-1.md#خروجی-portfolio-پایان-فاز-1)) و بعد فاز 2 (Outbox publisher و RabbitMQ).
     - ✅ `dotnet ef database update` روی دیتابیس محلی (5433) با user-secrets انجام شد (2026-12-24)؛ خطای قبلی `28P01` برطرف شده است. بررسی دستی Spec 002 روی PostgreSQL موقت انجام شد ([quickstart §3](../specs/002-order-queries-lifecycle/quickstart.md)).
   - Follow-up: `Framework.Autofac` (Backlog phase-1).
   - فاز 0 کامل است.
 - **CI:** سبز روی `master` ([GitHub Actions](https://github.com/akoo-kurdnejad/SalesPlatform/actions))
-- **Tech Stack:** .NET 10، EF Core 10 (`Npgsql`)، PostgreSQL 15 (Docker Desktop)، Autofac، FluentValidation، xUnit — DDD / Clean Architecture / CQRS
+- **Tech Stack:** .NET 10، EF Core 10 (`Npgsql`)، PostgreSQL 17 (Docker Desktop؛ تست‌ها با `postgres:17-alpine`)، Autofac، FluentValidation، OpenTelemetry و Serilog (OTLP)، xUnit — DDD / Clean Architecture / CQRS
 
 ---
 
@@ -192,6 +197,8 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - [x] تست‌ها پس از Spec 002: **520 تست**، همه سبز با Docker (Domain 63، Framework.Domain 12، Framework.Application 42، ApplicationService 75، DataAccess 14، WebApi 117، Architecture 16، Framework.Architecture 9، Integration 172).
   Integration شامل قرارداد خطای هر هفت دسته از HTTP (400، 404، 409، 412، 413، 422، 500) و لغو و تأیید واقعاً هم‌زمان (یکی 200، دیگری 409) است.
 - [x] تست‌ها پس از دلیل لغو و رد: **547 تست**، همه سبز با Docker (Domain 82، Framework.Domain 12، Framework.Application 42، ApplicationService 76، DataAccess 15، WebApi 118، Architecture 16، Framework.Architecture 9، Integration 177).
+- [x] **T6 Observability** ([ADR-0014](adr/0014-observability-opentelemetry-serilog.md)، [ADR-0017](adr/0017-api-error-contract-problem-details.md) Amendment 3): Trace و Metric با OpenTelemetry، Log با Serilog، `/health` بدون Span و لاگ، لاگ Error و `error.type` فقط برای 5xx، `traceId` خالص در ProblemDetails.
+- [x] تست‌ها پس از T6: **586 تست**، همه سبز با Docker (Domain 82، Framework.Domain 12، Framework.Application 42، ApplicationService 76، DataAccess 15، WebApi 154، Architecture 16، Framework.Architecture 9، Integration 180).
 - [x] Central Package Management، `Directory.Build.props`، `.editorconfig`، `global.json`، `nuget.config` (فقط nuget.org؛ `nuget-local/` با ادغام Framework حذف شد)
 - [x] CI در GitHub Actions (restore / build / test + Coverage)، روی Ubuntu سبز (2026-12-03)؛ `dotnet-ef` به‌عنوان Local tool
 - [x] تاریخچه git: کارها در ۴ Commit منطقی ثبت و Push شدند (`b3b56b0` build، `89fddd5` fix، `ab839a9` test، `28705cb` docs). هر Commit جداگانه build و تست شده است.
@@ -213,6 +220,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 - **`SequenceNumber` (Framework):** ذخیره نمی‌شود و پس از بارگذاری از صفر شروع می‌شود. پیشنهاد: انتقال `Version` به `AggregateRoot` در Framework (حالا داخل همین ریپو) و تصمیم درباره `SequenceNumber` در همان تغییر.
 - **Framework.Application به Autofac وابسته است** (`AutofacCommandBus`، `CqrsModule`). Follow-up در ADR-0012 و Backlog: جداکردن به `Framework.Autofac`.
 - **`Ordering.DataAccess` به `Ordering.ApplicationService` وابسته است و باید بماند:** Query handlerها Queryها و DTOهای آن را می‌گیرند و برمی‌گردانند (ADR-0006). Self-test در `LayerDependencyTests` این وابستگی را می‌سنجد.
+- **Observability:** فقط Backend محلی (`grafana/otel-lgtm`، برای Dev و Demo) داریم. نسبت Sampling همه سرویس‌ها باید تا فاز 4 یکی بماند، وگرنه سرویسی که نسبت بیشتری دارد Trace بی‌ریشه ثبت می‌کند (ADR-0014، پیامدها). در فهرست سفارش‌ها، شمارش اقلام برای ردیف‌هایی هم اجرا می‌شود که `OFFSET` رد می‌کند (Backlog فاز 1).
 - **امنیت:** قیمت و نام کالا از Request می‌آیند و Endpoint تا ساخت Basket/Pricing «داخلی» است.
 - **امنیت:** خواندن، فهرست، لغو و تأیید احراز هویت ندارند؛ هر فراخواننده‌ای هر سفارشی را می‌بیند یا تغییر می‌دهد و `customerId` از QueryString می‌آید (IDOR تا فاز 5). همه «داخلی» و با `x-internal` در OpenAPI.
 - **امنیت:** پسورد قدیمی Postgres که در تاریخچه git ریپوی عمومی است، از 2026-12-03 بی‌اعتبار است (Rotate شد، فاز 0.2).
@@ -223,7 +231,7 @@ ApplicationCore/<Ctx>.Domain              Aggregate، Entity، ValueObject، Dom
 جزئیات کامل، DoD و فازهای بعدی: **[ROADMAP.md](ROADMAP.md)**
 
 1. **فاز 0 (Housekeeping):** ✅ Commitهای منطقی، ✅ CI سبز، ✅ CHECKPOINT کامل و به‌روز. ✅ 0.2، Rotate پسورد Postgres (2026-12-03).
-2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 و 2) ← ✅ Spec Kit + Constitution ← **✅ T3+T4 (Spec 001)** `POST /api/orders` + ProblemDetails + Idempotency (هر شش گروه ✅، Merge در `master`؛ [tasks](../specs/001-place-order-api/tasks.md)) ← **✅ T5 (Spec 002)** Query و Cancel/Confirm (هر نُه گروه ✅، در انتظار Merge؛ [tasks](../specs/002-order-queries-lifecycle/tasks.md)) ← **T6 Observability (بعدی)**.
+2. **فاز 1** ([plan](plans/phase-1.md)): ✅ T1 State + Concurrency ← ✅ T2 Testcontainers + Architecture tests ← ✅ ادغام Framework (بخش 1 و 2) ← ✅ Spec Kit + Constitution ← **✅ T3+T4 (Spec 001)** `POST /api/orders` + ProblemDetails + Idempotency (هر شش گروه ✅، Merge در `master`؛ [tasks](../specs/001-place-order-api/tasks.md)) ← **✅ T5 (Spec 002)** Query و Cancel/Confirm (هر نُه گروه ✅، Merge در `master`؛ [tasks](../specs/002-order-queries-lifecycle/tasks.md)) ← **✅ T6 Observability** (در انتظار Commit) ← خروجی Portfolio فاز 1 (بعدی).
 
 ---
 

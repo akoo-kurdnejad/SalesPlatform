@@ -36,11 +36,11 @@
 | 1.4 | Optimistic concurrency روی `Version` aggregate (بررسی Mapping فعلی) | لازم برای وقتی Saga و API هم‌زمان روی یک سفارش کار می‌کنند |
 | 1.5 | سمت Query: `GET /api/orders/{id}` و `GET /api/orders?customerId=` با Pagination | Read side با EF `AsNoTracking` + Projection مستقیم به DTO (نه Repository). Dapper/Mongo فعلاً Overengineering است. ✅ Spec 002: Query handler در DataAccess روی ردیف‌های خواندنی، `ETag` از `Version`، Offset pagination با Index `IX_Orders_CustomerId_CreatedAt_Id`. `customerId` تا فاز 5 ناامن است (داخلی) |
 | 1.6 | Commandهای Cancel / Confirm (برای تست State pattern از بیرون) | ✅ Spec 002: تکرار هر دو بی‌اثر است (ADR-0011 Amendment 3)، `If-Match` اختیاری (412)، تغییر هم‌زمان 409 |
-| 1.7 | Observability پایه: Serilog structured logging + OpenTelemetry (traces/metrics) + Correlation Id | ارزان‌ترین زمان اضافه‌کردنش الان است، قبل از سرویس دوم |
+| 1.7 | Observability پایه: Serilog structured logging + OpenTelemetry (traces/metrics) + Correlation Id | ارزان‌ترین زمان اضافه‌کردنش الان است، قبل از سرویس دوم. ✅ T6 ([ADR-0014](adr/0014-observability-opentelemetry-serilog.md)): OpenTelemetry (ASP.NET Core، HttpClient، Npgsql) و Serilog روی یک مقصد OTLP؛ Correlation همان W3C Trace ID است (`traceparent`، `trace_id` در Loki)، بدون هدر جدا. DoD با `grafana/otel-lgtm` بررسی شد (2026-12-31، [plan فاز 1](plans/phase-1.md)) |
 | 1.8 | تست‌های WebApi واقعی (WebApplicationFactory + Testcontainers Postgres) | جایگزین وابستگی به متغیر `ORDERING_TEST_CONNECTION` |
 | 1.9 | اصلاح بازسازی State: حذف `RestoreState` عمومی و Annotation بی‌اثر `OrderStateRestoration`؛ مشتق‌کردن `_state` از `Status` (Lazy) | الان فقط `GetByIdAsync` State را بازسازی می‌کند؛ هر مسیر بارگذاری دیگر Order با State غلط می‌دهد |
 | 1.10 | Architecture tests (ArchUnitNET یا NetArchTest) برای جهت وابستگی لایه‌ها و قانون «DTO وارد Domain نمی‌شود» | ADRهای 0003 و 0007 را از سند به قانون اجراشدنی در CI تبدیل می‌کند |
-| 1.11 | `traceId` در ProblemDetails: `Activity.Id` کل traceparent است (`00-<trace>-<span>-<flags>`)؛ برای جستجوی مستقیم در Tempo/Loki خود Trace ID لازم است (همراه T6) | قرارداد ADR-0017 است؛ تغییر آن Amendment می‌خواهد |
+| 1.11 | `traceId` در ProblemDetails: `Activity.Id` کل traceparent است (`00-<trace>-<span>-<flags>`)؛ برای جستجوی مستقیم در Tempo/Loki خود Trace ID لازم است (همراه T6) | قرارداد ADR-0017 است؛ تغییر آن Amendment می‌خواهد. ✅ ADR-0017 Amendment 3: `traceId` خود Trace ID (32 نویسه Hex) است، در T6 |
 
 **ریسک مهم (Security/Business):** الان `UnitPriceAmount` و `ProductName` از Request می‌آیند. در سیستم واقعی قیمت هرگز از کلاینت پذیرفته نمی‌شود.
 تا ساخت Basket/Pricing، این Endpoint را «داخلی» در نظر بگیرید؛ در فاز 4 ورودی Ordering به رویداد/درخواست Checkout از Basket تبدیل می‌شود که قیمت را از Pricing گرفته است.

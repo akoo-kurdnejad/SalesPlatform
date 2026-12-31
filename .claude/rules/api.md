@@ -32,7 +32,8 @@ Why: [ADR-0017](../../docs/adr/0017-api-error-contract-problem-details.md), [ADR
 - It also needs its own `IExceptionHandler`, registered in `AddOrderingProblemDetails()` before `UnhandledExceptionHandler`, which stays last.
 - `errors` keys are the caller's camelCase JSON paths (`items[1].quantity`). Header names stay verbatim: list them in `ValidationExceptionHandler.HeaderFields`.
 - Keep `RouteHandlerOptions.ThrowOnBadRequest = true`; by default only Development throws, and elsewhere an unreadable body ends as an empty 400.
-- In .NET 10 exceptions handled by an `IExceptionHandler` are not logged by the middleware; `UnhandledExceptionHandler` logs the 500 itself (with `traceId`).
+- In .NET 10 an exception an `IExceptionHandler` handled loses its log, the `HandledException` event and `error.type` on `http.server.request.duration`. `ExceptionHandlerOptions.SuppressDiagnosticsCallback` keeps that suppression for responses **below 500 only** (ADR-0014 §5): a 5xx is logged at Error by the middleware, with the exception, and counted with `error.type`; a 4xx is neither. So no handler logs an exception itself, `UnhandledExceptionHandler` included.
+- `traceId` is the bare W3C trace id (32 lowercase hex, `ProblemResponses.TraceId`), the same one the request's spans and log records carry; without a W3C activity it falls back to `HttpContext.TraceIdentifier`. The 500 log has it in its trace field (Loki `trace_id`), not in the message text (ADR-0017 Amendment 3).
 - 404 and 412 have neither `detail` nor `errors`, and never echo the order id or a version (Amendment 2).
 
 ## ETag and If-Match (ADR-0017 Amendment 2, ADR-0011 Amendment 3)
