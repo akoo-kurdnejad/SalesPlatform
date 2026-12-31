@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Autofac;
 using FluentValidation;
 using FluentValidation.Results;
@@ -8,15 +9,19 @@ using Framework.Application.Queries;
 using Framework.Domain.Rules;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Ordering.ApplicationService.DTOs.Orders;
 using Ordering.ApplicationService.Exceptions;
 using Ordering.ApplicationService.Features.Orders.Commands;
 using Ordering.Domain.Models.Orders.Enums;
 using Ordering.Domain.Models.Orders.Exception;
+using Ordering.WebApi.Tests.Observability;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+using Serilog.Core;
 using OrderingDomainException = Ordering.Domain.Models.Orders.Exception.DomainException;
 
 namespace Ordering.WebApi.Tests.Http;
@@ -36,7 +41,17 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     public const long ExpectedVersion = 734_159_026_481;
     public const long ActualVersion = 918_203_746_550;
 
-    public CapturingLoggerProvider Logs { get; } = new();
+    /// <summary>Every Serilog event of the host.</summary>
+    public CapturingLogSink Logs { get; } = new();
+
+    /// <summary>Every span the host ended, from all instrumented sources (in-memory exporter, no collector).</summary>
+    public ConcurrentCollection<Activity> Spans { get; } = new();
+
+    /// <summary>Metric snapshots; call <see cref="FlushMetrics"/> first.</summary>
+    public ConcurrentCollection<MetricSnapshot> Metrics { get; } = new();
+
+    /// <summary>Collects and exports the current metric values into <see cref="Metrics"/>.</summary>
+    public void FlushMetrics() => Assert.True(Services.GetRequiredService<MeterProvider>().ForceFlush(10_000));
 
     public ConcurrentQueue<object> DispatchedCommands { get; } = new();
 
@@ -84,7 +99,13 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");   // no user-secrets, no startup migrations
-        builder.ConfigureLogging(logging => logging.AddProvider(Logs));
+        builder.UseSetting("Observability:TraceSamplingRatio", "1");   // every trace, also without a sampled caller
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<ILogEventSink>(Logs);
+            services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans));
+            services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddInMemoryExporter(Metrics));
+        });
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
@@ -176,27 +197,4 @@ internal sealed class ScriptedQueryBus(ConcurrentQueue<object> dispatched) : IQu
     }
 }
 
-/// <summary>Keeps every log entry written through the host's logging pipeline.</summary>
-public sealed class CapturingLoggerProvider : ILoggerProvider
-{
-    public ConcurrentQueue<(LogLevel Level, string Category, string Message, Exception? Exception)> Entries { get; } = new();
 
-    public ILogger CreateLogger(string categoryName) => new Logger(categoryName, Entries);
-
-    public void Dispose()
-    {
-    }
-
-    private sealed class Logger(
-        string category,
-        ConcurrentQueue<(LogLevel Level, string Category, string Message, Exception? Exception)> entries) : ILogger
-    {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) =>
-            entries.Enqueue((logLevel, category, formatter(state, exception), exception));
-    }
-}

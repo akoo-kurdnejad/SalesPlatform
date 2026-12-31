@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using DotNet.Testcontainers.Builders;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -5,8 +6,10 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Npgsql;
+using OpenTelemetry.Trace;
+using Ordering.IntegrationTests.Infrastructure;
+using Serilog.Core;
 using Ordering.DataAccess;
 using Respawn;
 using Respawn.Graph;
@@ -25,6 +28,9 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>Same image as deploy/docker-compose.yml.</summary>
     public const string Image = "postgres:17-alpine";
 
+    /// <summary>Unique per run, so a test can prove that the password never reaches a log or a span.</summary>
+    public static readonly string Password = $"pw{Guid.NewGuid():N}";
+
     private PostgreSqlContainer? _container;
     private Respawner? _respawner;
 
@@ -39,6 +45,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         {
             _container = new PostgreSqlBuilder(Image)
                 .WithDatabase("Ordering_DB_Tests")
+                .WithPassword(Password)
                 .Build();
 
             await _container.StartAsync();
@@ -94,19 +101,36 @@ public sealed class OrderingApiFactory(string connectionString) : WebApplication
     {
         builder.UseEnvironment("Testing");   // no user-secrets, no startup migrations
         builder.UseSetting("ConnectionStrings:OrderingDatabase", connectionString);
+        builder.UseSetting("Observability:TraceSamplingRatio", "1");
     }
 
     /// <summary>
     /// A host on the same container and database with test-only EF interceptors and, optionally, captured logs.
     /// The caller disposes it. No second container: it shares the collection's database.
     /// </summary>
-    public WebApplicationFactory<Program> WithTestHooks(ILoggerProvider? logs = null, params IInterceptor[] interceptors) =>
+    public WebApplicationFactory<Program> WithTestHooks(CapturingLogSink? logs = null, params IInterceptor[] interceptors) =>
+        WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.ConfigureDbContext<OrderingDbContext>(options => options.AddInterceptors(interceptors));
+            if (logs is not null)
+                services.AddSingleton<ILogEventSink>(logs);
+        }));
+
+    /// <summary>
+    /// A host on the same database whose spans go to <paramref name="spans"/> and whose Serilog events go to
+    /// <paramref name="logs"/>, with extra settings (for example lower log levels). The caller disposes it.
+    /// </summary>
+    public WebApplicationFactory<Program> WithTelemetry(
+        CapturingLogSink logs, ICollection<Activity> spans, IReadOnlyDictionary<string, string?>? settings = null) =>
         WithWebHostBuilder(builder =>
         {
+            foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+                builder.UseSetting(key, value);
             builder.ConfigureTestServices(services =>
-                services.ConfigureDbContext<OrderingDbContext>(options => options.AddInterceptors(interceptors)));
-            if (logs is not null)
-                builder.ConfigureLogging(logging => logging.AddProvider(logs));
+            {
+                services.AddSingleton<ILogEventSink>(logs);
+                services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(spans));
+            });
         });
 }
 
