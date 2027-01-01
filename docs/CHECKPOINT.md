@@ -6,9 +6,8 @@
 - **فاز فعال:** فاز 1، Vertical Slice سرویس Ordering ([plan](plans/phase-1.md)). Taskهای T1 تا T6 تمام شده‌اند؛ دو مورد تست Observability و خروجی Portfolio مانده‌اند.
 
 ## قدم بعدی
-1. Permissions (Harness): قاعده `ask` برای `dotnet ef database update` و خاموش کردن `ApplyMigrationsOnStartup` در Development.
-2. دو مورد تست Observability (`ExportTests` و تست metric) در [Backlog فاز 1](plans/phase-1.md#backlog).
-3. [خروجی Portfolio پایان فاز 1](plans/phase-1.md#خروجی-portfolio-پایان-فاز-1).
+1. دو مورد تست Observability (`ExportTests` و تست metric) در [Backlog فاز 1](plans/phase-1.md#backlog).
+2. [خروجی Portfolio پایان فاز 1](plans/phase-1.md#خروجی-portfolio-پایان-فاز-1).
 
 ## تصمیم‌های باز مالک
 - Message broker و کتابخانه آن (ADR-0015) و Integration Event در برابر Domain Event (ADR-0016)؛ پیش‌نویس گزینه‌ها در ROADMAP، فاز 2.

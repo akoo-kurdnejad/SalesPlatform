@@ -14,7 +14,7 @@
 | [0005](0005-in-house-framework-as-shared-kernel.md) | Framework اختصاصی به‌عنوان Shared Kernel (NuGet) | Superseded by [ADR-0012](0012-framework-monorepo-project-reference.md) | Checkpoint + کد |
 | [0006](0006-cqrs-command-query-handlers.md) | CQRS با Command/Query Handler و Bus | Accepted | Checkpoint + کد |
 | [0007](0007-dtos-never-enter-domain.md) | DTOها وارد Domain نمی‌شوند | Accepted | Checkpoint |
-| [0008](0008-postgresql-efcore-database-per-service.md) | PostgreSQL + EF Core، دیتابیس جدا برای هر سرویس | Accepted | Checkpoint + کد |
+| [0008](0008-postgresql-efcore-database-per-service.md) | PostgreSQL + EF Core، دیتابیس جدا برای هر سرویس | Accepted + Amendment 1 (2027-01-01: اجرای Migration در Development فقط با دستور مالک) | Checkpoint + کد |
 | [0009](0009-transactional-outbox-inbox.md) | Transactional Outbox / Inbox برای رویدادها | Accepted (Outbox نوشتن) / Proposed (انتشار، Inbox) | Checkpoint + کد |
 | [0010](0010-autofac-di-container.md) | Autofac به‌عنوان DI Container | Accepted | کد |
 | [0011](0011-order-lifecycle-state-pattern.md) | مدل‌سازی چرخه عمر سفارش با State Pattern | Accepted + Amendment 1 (2026-12-03: بازسازی Lazy State) + Amendment 2 (2026-12-04: `UnsupportedOrderStatusException`) + Amendment 3 (2026-12-17: تکرار گذار بی‌اثر) + Amendment 4 (2026-12-24: دلیل لغو و رد در سفارش) | کد |

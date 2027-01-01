@@ -10,7 +10,7 @@ Migration name: `$ARGUMENTS` (PascalCase, says what changes, e.g. `AddOrderCance
 
 Run everything from the repository root. `<ef-paths>` below is the `-p ... -s ...` pair from CLAUDE.md, Commands.
 
-**Never change the local database here:** no `database update`, and do not start the WebApi in Development, because it applies migrations on startup. Apply only when the owner explicitly asks in the current request.
+**Never change the local database here:** no `database update`. The owner applies the migration after reviewing it; undoing the file does not undo its effect on the database. Apply only when the owner explicitly asks in the current request.
 
 ## 1. Prepare
 1. Read `.claude/rules/ef-core.md`; for owned types or nullability also `.claude/rules/domain.md`.

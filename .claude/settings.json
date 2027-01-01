@@ -1,6 +1,28 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)",
+      "Bash(git restore *)",
+      "Bash(git checkout -- *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(dotnet ef database update *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git push *)",
+      "PowerShell(git merge *)",
+      "PowerShell(gh pr create *)",
+      "PowerShell(gh pr merge *)",
+      "PowerShell(git restore *)",
+      "PowerShell(git checkout -- *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean *)",
+      "PowerShell(dotnet ef database update *)"
+    ],
     "deny": [
       "Read(//**/.env)",
       "Read(~/AppData/Roaming/Microsoft/UserSecrets/**)"
