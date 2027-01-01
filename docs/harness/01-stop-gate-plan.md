@@ -25,6 +25,8 @@
 | `.claude/hooks/tests/Test-GuardWiring.ps1` | تغییر | بررسی سیم‌کشی تازه |
 | `.claude/settings.json` | تغییر | ثبت hookها |
 | `CLAUDE.md` | تغییر | جدول Guards و دستور تست |
+| `docs/plans/phase-1.md` | تغییر | دو مورد تست Observability در Backlog |
+| `docs/CHECKPOINT.md` | تغییر | قدم‌های بعدی |
 
 ## قرارداد وضعیت (مشترک بین Taskها)
 پوشه: `<Temp>\salesplatform-verify\`. نام فایل از `session_id` ساخته می‌شود، فقط اگر با `\A[A-Za-z0-9_-]+\z` بخواند؛ وگرنه hook بی‌صدا با 0 تمام می‌شود.
@@ -32,9 +34,10 @@
 | فایل | معنا |
 |---|---|
 | `<session_id>.dirty` | از آخرین بررسی، agent کدی را تغییر داده |
+| `<session_id>.checking` | بررسی شروع شده و هنوز نتیجه ندارد؛ اگر hook وسط کار کشته شود می‌ماند و نوبت بعد مثل `.dirty` حساب می‌شود |
 | `<session_id>.red` | آخرین بررسی قرمز بود؛ محتوا = تعداد Blockهای این نوبت |
 
-دو فایل جدا به‌جای یک JSON، چون hookهای موازی روی یک JSON تغییر هم را از بین می‌برند. ساختن دوباره‌ی یک فایل علامت بی‌ضرر است.
+فایل‌های جدا به‌جای یک JSON، چون hookهای موازی روی یک JSON تغییر هم را از بین می‌برند. ساختن دوباره‌ی یک فایل علامت بی‌ضرر است.
 
 ## موارد پرخطر برای Review
 1. **`dotnet` پردازش‌های ماندگار می‌سازد** (MSBuild node، VBCSCompiler). اگر Pipe خروجی hook را به ارث ببرند، hook بعد از پایان Build هم بسته نمی‌شود. → Task 3، مرحله 3 و Task 5
@@ -106,17 +109,17 @@
 
 **الگوریتم:**
 ```text
-no .dirty and no .red            -> silent
-no .dirty and .red               -> delete .red, warn RED
-.dirty:
+no .dirty, .checking or .red     -> silent
+only .red                        -> delete .red, warn RED
+.dirty or .checking:
   blocks = stop_hook_active ? content of .red (0 if missing) : 0
-  delete .dirty                  # before the build: an edit during the check marks it again
+  rename .dirty to .checking     # before the build: an edit during the check creates a new .dirty, which stays
   run build, then test (test only when the build succeeded)
-  green                          -> delete .red, silent
-  environment problem            -> recreate .dirty, warn SKIPPED
-  red and blocks < 3             -> .red = blocks + 1, block
-  red and blocks >= 3            -> delete .red, warn RED
-own exception                    -> warn SKIPPED, exit 0
+  green                          -> delete .red and .checking, silent
+  environment problem            -> restore .dirty, delete .checking, warn SKIPPED
+  red and blocks < 3             -> .red = blocks + 1, delete .checking, block
+  red and blocks >= 3            -> delete .red and .checking, warn RED
+own exception                    -> .checking back to .dirty, warn SKIPPED, exit 0
 ```
 
 **تشخیص:** خطاهای Build با `error ([A-Z]+[0-9]+)`. خطای محیط فقط وقتی است که **همه** کدها از `MSB3021`، `MSB3027`، `CS2012` و `NU1301` باشند، یا `dotnet` پیدا نشود، یا زمان تمام شود. تست‌های شکست‌خورده با خط `Failed <name> [<duration>]` و پیام زیر آن. اگر هیچ الگویی نخورد، 30 خط آخر خروجی.
@@ -126,23 +129,32 @@ own exception                    -> warn SKIPPED, exit 0
   | مورد | شروع | `dotnet` جعلی | انتظار |
   |---|---|---|---|
   | clean | هیچ | - | بی‌صدا، `calls.log` خالی |
-  | green | dirty | 0، 0 | بی‌صدا، هر دو علامت پاک، آرگومان‌ها دقیقاً دستورهای Spec |
+  | green | dirty | 0، 0 | بی‌صدا، همه علامت‌ها پاک، آرگومان‌ها دقیقاً دستورهای Spec؛ هنگام Build و تست فقط `.checking` هست |
+  | killed check | checking | سبز | Build اجرا شده، بی‌صدا، همه علامت‌ها پاک |
+  | killed check, then an edit | dirty، checking | سبز | همان |
+  | killed check, red | checking | قرمز | Block، `.red` = 1 |
+  | killed check, skipped | checking | فقط `MSB3027` | `VERIFY SKIPPED:`، `.dirty` برگشته |
   | build-red | dirty | Build 1 با `CS0103` تکراری | Block، `CS0103` یک بار، `test` اجرا نشده، `.red` = 1 |
   | test-red | dirty | تست 1 با `Failed Ordering.X.Y [5 ms]` | Block، شامل `Ordering.X.Y` |
   | rule-text | dirty | قرمز | stderr شامل متن ثابت پیام Block در Spec |
   | long | dirty | 200 خطای متفاوت | Block، حداکثر 30 خط خطا |
-  | no-new-edit | red=1، `stop_hook_active` | - | `VERIFY RED:`، بدون Build، `.red` پاک |
+  | no-new-edit | red=1، `stop_hook_active` | - | `VERIFY RED:`، بدون Build، `.red` پاک؛ متن: آخرین بررسی قرمز بود و بعد از آن بررسی دیگری اجرا نشده |
+  | red from an earlier turn | red=1، `stop_hook_active` = false | - | همان |
   | third | dirty، red=2، active | قرمز | Block، `.red` = 3 |
   | cap | dirty، red=3، active | قرمز | `VERIFY RED:`، exit 0 |
   | new-turn | dirty، red=3، `stop_hook_active` = false | قرمز | Block، `.red` = 1 |
   | locked | dirty | فقط `MSB3027` | `VERIFY SKIPPED:`، `.dirty` مانده |
   | locked-output | dirty | فقط `CS2012` (فایل خروجی در دست پردازش دیگر) | `VERIFY SKIPPED:`، `.dirty` مانده |
+  | copy-failed | dirty | فقط `MSB3021` | `VERIFY SKIPPED:`، `.dirty` مانده |
+  | no-package-source | dirty | فقط `NU1301` | `VERIFY SKIPPED:`، `.dirty` مانده |
   | mixed | dirty | `MSB3027` و `CS0103` | Block |
   | stderr | dirty | متن در stderr، ولی 0 و 0 | بی‌صدا |
   | timeout | dirty، `-TimeoutSeconds 2` | Build با 30 ثانیه مکث | `VERIFY SKIPPED:` در کمتر از 10 ثانیه؛ پردازش جعلی بسته شده |
+  | timeout-shared | dirty، `-TimeoutSeconds 8` | Build با 6 ثانیه و تست با 30 ثانیه مکث | `VERIFY SKIPPED:` در کمتر از 13 ثانیه، یعنی مهلت مشترک است |
   | edit-during-check | dirty | Build جعلی خودش `.dirty` می‌سازد، سبز | `.dirty` مانده |
   | missing | dirty، `PATH` بدون `dotnet` | - | `VERIFY SKIPPED:` |
   | persian | dirty | تست با نام فارسی در قرمز پس از سقف | JSON معتبر UTF-8 با همان نام |
+  | script-error | dirty، `ComSpec` نامعتبر | - | `VERIFY SKIPPED:`، `.dirty` برگشته |
   | bad-input | JSON خراب | - | exit 0، `VERIFY SKIPPED:` |
 
 - [x] **2.** اجرا کن؛ موردهای تازه Fail شوند.
@@ -165,15 +177,16 @@ own exception                    -> warn SKIPPED, exit 0
   - تابع `Test-StopGate([string] $Path)` با همان قرارداد (متن مشکل، یا هیچ):
     - یک hook بدون شرط روی `Stop` که `verify-before-stop.ps1` را اجرا کند؛
     - برای هر یک از `Edit` و `Write` یک hook روی `PostToolUse` که `mark-code-change.ps1` را اجرا کند؛
-    - هیچ‌کدام `if`، `async` یا `asyncRewake` نداشته باشند.
-  - self-test برای: نبود `Stop`؛ نبود `Edit` در matcher؛ نام script اشتباه؛ `async: true`.
+    - هیچ‌کدام `if`، `async` یا `asyncRewake` نداشته باشند؛
+    - `timeout` مربوط به `Stop` بیشتر از 150 باشد.
+  - self-test برای: نبود `Stop`؛ نبود `Edit` در matcher؛ نام script اشتباه؛ `async: true`؛ `timeout` برابر 150؛ نبود `timeout`.
 - [x] **2.** اجرا کن؛ `Test-StopGate` روی تنظیمات فعلی Fail شود.
 - [x] **3.** در `.claude/settings.json`، با الگوی `args` موجود، اضافه کن:
   - `PostToolUse` با matcher برابر `Edit|Write`، `timeout` 15
   - `Stop` بدون matcher، `timeout` 180
 - [x] **4.** هر پنج script تست در `.claude/hooks/tests/` سبز شوند.
 - [x] **5. `CLAUDE.md`:** یک ردیف در جدول Guards، دستور تست تازه، و یک خط زیر جدول: gate می‌تواند با هشدار قرمز تمام شود، تغییر کد فقط از راه shell را نمی‌بیند، و CI حرف آخر را می‌زند.
-- [ ] **6.** توقف برای Review. پیام پیشنهادی: `chore: wire the stop gate and document it`
+- [x] **6.** توقف برای Review. پیام پیشنهادی: `chore: wire the stop gate and document it`
 
 ---
 
@@ -181,15 +194,15 @@ own exception                    -> warn SKIPPED, exit 0
 
 در یک **session تازه**، چون hookها باید از تنظیمات تازه بارگذاری شوند. نتیجه و زمان هر مورد را در «یافته‌ها» ثبت کن و بعد از هر مورد تغییر را برگردان.
 
-- [ ] **1.** agent در یک Handler خطای کامپایل می‌گذارد و تمام می‌کند → Block، اصلاح، پایان سبز.
-- [ ] **2.** agent در `Ordering.ApplicationService` به EF Core وابستگی می‌سازد → Block با نام Architecture test.
-- [ ] **3.** یک سؤال بدون تغییر → پایان فوری.
-- [ ] **4.** مالک یک فایل را می‌شکند؛ agent فقط سؤال جواب می‌دهد → بدون Build.
-- [ ] **5.** مالک یک فایل را می‌شکند؛ agent فایل دیگری را تغییر می‌دهد → فایل مالک دست‌نخورده و `VERIFY RED:` دیده می‌شود.
-- [ ] **6.** WebApi در حال اجرا → `VERIFY SKIPPED:`، نه Block.
-- [ ] **7.** اولین Build بعد از `dotnet build-server shutdown`، با تغییر `.cs` → hook بلافاصله بعد از پایان کار بسته می‌شود و معطل پردازش‌های ماندگار نمی‌ماند.
-- [ ] **8.** زمان اضافه با Build گرم حداکثر 30 ثانیه.
-- [ ] **9.** `git status` فقط فایل‌های «نقشه فایل‌ها» و `docs/harness/` را نشان دهد. سپس Review با agent `code-reviewer`، اگر مالک خواست.
+- [x] **1.** agent در یک Handler خطای کامپایل می‌گذارد و تمام می‌کند → Block، اصلاح، پایان سبز.
+- [x] **2.** agent در `Ordering.ApplicationService` به EF Core وابستگی می‌سازد → Block با نام Architecture test.
+- [x] **3.** یک سؤال بدون تغییر → پایان فوری.
+- [ ] **4.** مالک یک فایل را می‌شکند؛ agent فقط سؤال جواب می‌دهد → بدون Build. (جدا آزمایش نشده؛ مورد `clean` در تست خودکار آن را پوشش می‌دهد.)
+- [x] **5.** مالک یک فایل را می‌شکند؛ agent فایل دیگری را تغییر می‌دهد → فایل مالک دست‌نخورده و `VERIFY RED:` دیده می‌شود.
+- [x] **6.** WebApi در حال اجرا → `VERIFY SKIPPED:`، نه Block.
+- [x] **7.** اولین Build بعد از `dotnet build-server shutdown`، با تغییر `.cs` → hook بلافاصله بعد از پایان کار بسته می‌شود و معطل پردازش‌های ماندگار نمی‌ماند.
+- [x] **8.** زمان اضافه با Build گرم حداکثر 30 ثانیه.
+- [x] **9.** `git status` فقط فایل‌های «نقشه فایل‌ها» و `docs/harness/` را نشان دهد. سپس Review با agent `code-reviewer`، اگر مالک خواست.
 
 ## یافته‌ها
 ### Task 1 (2027-01-01، Claude Code نسخه 2.1.358، Windows 11)
@@ -267,3 +280,38 @@ own exception                    -> warn SKIPPED, exit 0
 
 ### Task 2 (2027-01-01)
 - **زمان یک اجرای `mark-code-change.ps1`:** میانه 276 میلی‌ثانیه (11 اجرای پشت‌سرهم، 265 تا 290)، زیر سقف 500. حدود 172 میلی‌ثانیه آن فقط بالا آمدن `powershell.exe` است.
+
+### Task 5 (2027-01-01)
+
+| مورد | نتیجه | منبع |
+|---|---|---|
+| 1. خطای کامپایل در Handler | درست | مشاهده مالک |
+| 2. وابستگی `Ordering.ApplicationService` به EF Core | درست | مشاهده مالک |
+| 3. سؤال بدون تغییر | درست | مشاهده مالک |
+| 4. فایل شکسته مالک، agent فقط جواب می‌دهد | **جدا آزمایش نشده** | مورد `clean` در `Test-VerifyBeforeStop.ps1` |
+| 5. فایل شکسته مالک، agent فایل دیگری را تغییر می‌دهد | درست | مشاهده مالک |
+| 6. WebApi در حال اجرا | درست | مشاهده مالک |
+| 7. اولین Build بعد از `build-server shutdown` | درست | مشاهده مالک |
+| 8. زمان اضافه با Build گرم | درست، میانه 12.5 ثانیه | اندازه‌گیری، پایین |
+
+- «درست» یعنی نتیجه همان انتظار نوشته‌شده در Task 5 بود. زمان موردهای 1 تا 7 ثبت نشده است.
+- **مورد 4:** مورد `clean` نشان می‌دهد که بدون علامت `.dirty`، hook بی‌صدا تمام می‌شود و `dotnet` را صدا نمی‌زند. hook وضعیت فایل‌های ریپو را نگاه نمی‌کند، پس شکسته بودن فایل مالک در این تصمیم اثری ندارد. این تست با `dotnet` جعلی است، نه در session واقعی.
+
+#### زمان gate (مورد 8، ثانیه)
+خود `verify-before-stop.ps1` با آرگومان‌های `settings.json`، ورودی JSON ساختگی و علامت `.dirty` از بیرون اجرا شد. زمان از شروع `powershell.exe` تا بسته شدن آن است و Build و تست واقعی را در بر دارد. یک اجرای گرم‌کننده (14.7) حساب نشده است.
+
+| سری | اجراها | میانه |
+|---|---|---|
+| Build گرم | 13.0 / 12.5 / 12.3 | **12.5** |
+| Build گرم، با کامپایل دوباره `Ordering.Domain` | 13.0 / 13.3 / 13.1 | 13.1 |
+
+هر شش اجرا سبز و بی‌صدا تمام شدند و زیر سقف 30 ثانیه بودند.
+
+#### Review و اصلاح (مورد 9)
+`code-reviewer` کل Branch را بررسی کرد: «با اصلاح»، یک یافته Medium و سه Low. هر چهار اصلاح شدند:
+1. `.dirty` قبل از Build حذف می‌شد و با کشته شدن hook یا خطای script، کد بررسی‌نشده فراموش می‌شد. حالا `.checking` تا رسیدن نتیجه می‌ماند.
+2. متن `VERIFY RED` برای قرمزِ مانده از نوبت قبل درست نبود.
+3. مهلت مشترک، `NU1301`، `MSB3021`، خطای script و `timeout` مربوط به `Stop` تست گرفتند.
+4. نقشه فایل‌ها و تیک‌های همین پلن کامل شد.
+
+**آزمایش‌نشده در session واقعی:** قطع نوبت با Esc وسط gate. تست خودکار فقط حالت بعد از آن (`.checking` مانده) را می‌سازد. زمان‌های مورد 8 قبل از این اصلاح گرفته شده‌اند.
