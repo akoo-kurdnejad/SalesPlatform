@@ -71,6 +71,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-Blo
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-CommitMsg.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-AllowReviewCommands.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-GuardWiring.ps1    # are the guards still wired?
+powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-VerifyBeforeStop.ps1    # stop gate, with a fake dotnet
 
 # Spec Kit (pilot for phase 1 T3/T4) — pinned to 1.4.7; constitution: .specify/memory/constitution.md
 uv tool install specify-cli==1.4.7    # then `uv tool update-shell` once; init was run with --integration claude --script ps --ignore-agent-tools
@@ -103,12 +104,14 @@ Automatic checks behind the rules above. They catch slips; they do not replace t
 | | `docker volume rm`/`prune`, `docker compose down -v`, `dotnet ef database drop` | deletes local data for good |
 | | `dotnet user-secrets list` | prints the database password into the conversation |
 | `.claude/hooks/allow-review-commands.ps1` (only in the `code-reviewer` agent) | every command except `git diff`/`log`/`status` and `dotnet build`/`test SalesPlatform.slnx` with listed options, and any quote or shell operator; fails closed | a reviewer must not change anything |
+| `.claude/hooks/verify-before-stop.ps1` (Stop hook; `mark-code-change.ps1`, a PostToolUse hook for Edit and Write, marks the session) | ending a turn that changed code while the build or the fast tests (no Docker, no `ExportTests`) fail; at most 3 times per turn | a failure is never hidden from the owner |
 | `permissions.deny` in `.claude/settings.json` | reading any `.env` file and the user-secrets folder | secrets stay out of the conversation |
 | `.githooks/commit-msg` (any git client) | tool attribution in the final commit message, `#` lines included | also covers editors, `-F` files and amends |
 
 - When a guard blocks a command, follow its message. Do not work around it (other spelling, script file, `--no-verify`); ask the owner.
 - The attribution rule exists twice (`Find-Attribution` in the `.ps1`, and `commit-msg`): change both together and run both their tests.
 - `block-dangerous.ps1` fails open: on invalid input or its own error it warns and lets the command through.
+- The stop gate can still end a turn with a red warning (`VERIFY RED:`) or unchecked (`VERIFY SKIPPED:`), and does not see code changed only through a shell; CI has the last word.
 
 ## Project skills and agents
 Step-by-step workflows in `.claude/skills/`. Use them instead of doing these tasks ad hoc:
