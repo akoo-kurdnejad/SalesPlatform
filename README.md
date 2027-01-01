@@ -24,13 +24,21 @@ dotnet user-secrets set "ConnectionStrings:OrderingDatabase" `
   "Host=localhost;Port=5433;Database=Ordering_DB;Username=postgres;Password=<your password>" `
   --project src/Services/Ordering/EndPoints/Ordering.WebApi
 
-# 3. Build, test, run
+# 3. Build and test
 dotnet build SalesPlatform.slnx
 dotnet test  SalesPlatform.slnx      # Docker must be running: Ordering.IntegrationTests uses Testcontainers
+
+# 4. Create or update the database schema (again after every new migration)
+dotnet tool restore
+dotnet ef database update `
+  -p src/Services/Ordering/Infrastructure/Ordering.DataAccess `
+  -s src/Services/Ordering/EndPoints/Ordering.WebApi
+
+# 5. Run
 dotnet run --project src/Services/Ordering/EndPoints/Ordering.WebApi
 ```
 The API listens on `http://localhost:5278`. Health check: `/health`; OpenAPI (Development): `/openapi/v1.json`.
-In Development, EF Core migrations are applied on startup.
+The app does not apply migrations on startup; without step 4, requests fail with a 500.
 
 ## Repository layout
 ```

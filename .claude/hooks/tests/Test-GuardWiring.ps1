@@ -56,6 +56,21 @@ function Test-StopGate([string] $Path) {
     }
 }
 
+# Commands that are hard to undo, or that are the owner's decision: Claude Code must ask first. A rule covers one tool only.
+$askPatterns = @(
+    'git commit *', 'git push *', 'git merge *', 'gh pr create *', 'gh pr merge *'
+    'git restore *', 'git checkout -- *', 'git reset --hard *', 'git clean *'
+    'dotnet ef database update *'
+)
+function Test-AskRules([string] $Path) {
+    $settings = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+    $rules = @($settings.permissions.ask)
+    $missing = @(foreach ($tool in 'Bash', 'PowerShell') {
+        foreach ($pattern in $askPatterns) { if ($rules -cnotcontains "$tool($pattern)") { "$tool($pattern)" } }
+    })
+    if ($missing) { return "permissions.ask misses $($missing.Count): $($missing -join ', ')" }
+}
+
 # Frontmatter lines without comments and blank lines.
 function Get-Frontmatter([string] $Path) {
     $lines = @(Get-Content -LiteralPath $Path -Encoding UTF8)
@@ -160,6 +175,11 @@ try {
     Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json with an async Stop hook' '(verify-before-stop\.ps1"\s*\])' '$1, "async": true' 'not an unconditional, blocking command hook'
     Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json with a Stop timeout of 150' '(verify-before-stop\.ps1"\s*\],\s*"timeout": )\d+' '${1}150' 'more than 150'
     Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json without a Stop timeout' '(verify-before-stop\.ps1"\s*\]),\s*"timeout": \d+' '$1' 'more than 150'
+
+    Add-Result 'settings.json: permissions.ask has every pattern for Bash and PowerShell' $true (Test-AskRules $settingsFile)
+    Add-SelfTest 'Test-AskRules' $settingsFile 'settings.json without one Bash ask rule' '"Bash\(git push \*\)",\s*' '' 'misses 1: Bash(git push *)'
+    Add-SelfTest 'Test-AskRules' $settingsFile 'settings.json without one PowerShell ask rule' '"PowerShell\(git restore \*\)",\s*' '' 'misses 1: PowerShell(git restore *)'
+    Add-SelfTest 'Test-AskRules' $settingsFile 'settings.json without ask' '"ask"' '"disabled"' 'misses 20'
 
     Add-Result 'code-reviewer.md: Bash runs allow-review-commands.ps1, onFailure: block' $true (Test-AgentHook $agentFile)
     Add-SelfTest 'Test-AgentHook' $agentFile 'code-reviewer.md without hooks' '(?m)^hooks:\n(?:[ ]+.*\n)+' ''

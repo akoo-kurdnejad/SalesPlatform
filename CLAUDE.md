@@ -84,7 +84,7 @@ dotnet ef migrations add <Name> -o Migrations
 dotnet ef database update
 ```
 - Connection string password is in **user-secrets** of the WebApi project, not in appsettings. `dotnet user-secrets list` prints it in clear text, so only the owner runs that, in their own terminal (a guard blocks it here). Never commit secrets.
-- In Development, migrations run on startup (`DatabaseOptions:ApplyMigrationsOnStartup`).
+- Migrations do not run on startup, in Development either (`DatabaseOptions:ApplyMigrationsOnStartup` is `false`, ADR-0008 Amendment 1). The owner runs `dotnet ef database update` on a fresh machine and after every new migration; a missing table or column shows up as a 500.
 - Always review generated migrations before applying (locks, data loss, nullability). Check the SQL with `dotnet ef migrations script <From> <To> ...`.
 - `Ordering.Domain` uses nullable *annotations*: EF Core reads them, so changing `?` on a mapped property changes column nullability → check `has-pending-model-changes`.
 
@@ -105,6 +105,9 @@ Automatic checks behind the rules above. They catch slips; they do not replace t
 | | `dotnet user-secrets list` | prints the database password into the conversation |
 | `.claude/hooks/allow-review-commands.ps1` (only in the `code-reviewer` agent) | every command except `git diff`/`log`/`status` and `dotnet build`/`test SalesPlatform.slnx` with listed options, and any quote or shell operator; fails closed | a reviewer must not change anything |
 | `.claude/hooks/verify-before-stop.ps1` (Stop hook; `mark-code-change.ps1`, a PostToolUse hook for Edit and Write, marks the session) | ending a turn that changed code while the build or the fast tests (no Docker, no `ExportTests`) fail; at most 3 times per turn | a failure is never hidden from the owner |
+| `permissions.ask` in `.claude/settings.json` (asks the owner instead of blocking; without an owner, as in `claude -p`, the command is refused) | `git commit`/`push`/`merge`, `gh pr create`/`merge` | the owner decides |
+| | `git restore`, `git checkout --`, `git reset --hard`, `git clean` | throws away uncommitted work, the owner's included |
+| | `dotnet ef database update` | changes the local database |
 | `permissions.deny` in `.claude/settings.json` | reading any `.env` file and the user-secrets folder | secrets stay out of the conversation |
 | `.githooks/commit-msg` (any git client) | tool attribution in the final commit message, `#` lines included | also covers editors, `-F` files and amends |
 
