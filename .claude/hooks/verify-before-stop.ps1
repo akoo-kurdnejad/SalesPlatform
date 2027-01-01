@@ -13,7 +13,8 @@ param([int] $TimeoutSeconds = 150)    # for build and tests together; below the 
 $ErrorActionPreference = 'Stop'
 $maxBlocks = 3
 $maxLines = 30
-$environmentCodes = 'MSB3021', 'MSB3027', 'NU1301'    # locked file, locked file after retries, no package source
+# locked file, locked file after retries, compiler output held by another process, no package source
+$environmentCodes = 'MSB3021', 'MSB3027', 'CS2012', 'NU1301'
 
 function Exit-WithWarning([string] $Message) {
     [Console]::Out.WriteLine((@{ systemMessage = $Message } | ConvertTo-Json -Compress))

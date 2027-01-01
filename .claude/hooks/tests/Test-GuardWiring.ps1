@@ -19,20 +19,36 @@ function Test-Script([string] $Command, $Arguments, [string] $Script) {
     if (-not (Test-Path -LiteralPath "$root\.claude\hooks\$Script" -PathType Leaf)) { return "$Script does not exist" }
 }
 
+# At least one hook of the entries must run the script.
+function Test-Hooks($Entries, [string] $Script) {
+    $problems = @(foreach ($entry in $Entries) {
+        foreach ($hook in $entry.hooks) {
+            # An "if" filter or async would let commands (or the end of a turn) through unchecked.
+            if ($hook.type -cne 'command' -or $hook.if -or $hook.async -or $hook.asyncRewake) { 'not an unconditional, blocking command hook'; continue }
+            $problem = Test-Script $hook.command $hook.args $Script
+            if ($problem) { $problem } else { 'ok' }
+        }
+    })
+    if ($problems -cnotcontains 'ok') { return "no hook runs $Script ($($problems -join '; '))" }
+}
+
 function Test-Settings([string] $Path) {
     $settings = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
     if ($settings.disableAllHooks) { return 'disableAllHooks is on' }
     foreach ($tool in 'Bash', 'PowerShell') {
-        $problems = @(foreach ($entry in $settings.hooks.PreToolUse) {
-            if ($tool -cnotmatch "^($($entry.matcher))$") { continue }
-            foreach ($hook in $entry.hooks) {
-                # An "if" filter or async would let commands through unchecked.
-                if ($hook.type -cne 'command' -or $hook.if -or $hook.async -or $hook.asyncRewake) { 'not an unconditional, blocking command hook'; continue }
-                $problem = Test-Script $hook.command $hook.args 'block-dangerous.ps1'
-                if ($problem) { $problem } else { 'ok' }
-            }
-        })
-        if ($problems -cnotcontains 'ok') { return "no PreToolUse hook for $tool runs block-dangerous.ps1 ($($problems -join '; '))" }
+        $problem = Test-Hooks ($settings.hooks.PreToolUse | Where-Object { $tool -cmatch "^($($_.matcher))$" }) 'block-dangerous.ps1'
+        if ($problem) { return "PreToolUse for $tool`: $problem" }
+    }
+}
+
+# The end of a turn is checked only when both hooks work: one marks the session, the other one checks it.
+function Test-StopGate([string] $Path) {
+    $settings = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+    $problem = Test-Hooks $settings.hooks.Stop 'verify-before-stop.ps1'
+    if ($problem) { return "Stop: $problem" }
+    foreach ($tool in 'Edit', 'Write') {
+        $problem = Test-Hooks ($settings.hooks.PostToolUse | Where-Object { $tool -cmatch "^($($_.matcher))$" }) 'mark-code-change.ps1'
+        if ($problem) { return "PostToolUse for $tool`: $problem" }
     }
 }
 
@@ -123,10 +139,18 @@ function Add-SelfTest([string] $Rule, [string] $Source, [string] $Case, [string]
 
 try {
     Add-Result 'settings.json: Bash and PowerShell run block-dangerous.ps1' $true (Test-Settings $settingsFile)
-    Add-SelfTest 'Test-Settings' $settingsFile 'settings.json without PreToolUse' '"PreToolUse"' '"PostToolUse"'
+    Add-SelfTest 'Test-Settings' $settingsFile 'settings.json without PreToolUse' '"PreToolUse"' '"Disabled"'
     Add-SelfTest 'Test-Settings' $settingsFile 'settings.json without PowerShell in the matcher' 'Bash\|PowerShell' 'Bash'
     Add-SelfTest 'Test-Settings' $settingsFile 'settings.json without Bash in the matcher' 'Bash\|PowerShell' 'PowerShell'
     Add-SelfTest 'Test-Settings' $settingsFile 'settings.json with another script' 'block-dangerous\.ps1' 'other.ps1'
+
+    Add-Result 'settings.json: Stop runs verify-before-stop.ps1, Edit and Write run mark-code-change.ps1' $true (Test-StopGate $settingsFile)
+    Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json without Stop' '"Stop"' '"Disabled"'
+    Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json without Edit in the matcher' 'Edit\|Write' 'Write'
+    Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json without Write in the matcher' 'Edit\|Write' 'Edit'
+    Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json with another Stop script' 'verify-before-stop\.ps1' 'other.ps1'
+    Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json with another PostToolUse script' 'mark-code-change\.ps1' 'other.ps1'
+    Add-SelfTest 'Test-StopGate' $settingsFile 'settings.json with an async Stop hook' '"timeout": 180' '"timeout": 180, "async": true'
 
     Add-Result 'code-reviewer.md: Bash runs allow-review-commands.ps1, onFailure: block' $true (Test-AgentHook $agentFile)
     Add-SelfTest 'Test-AgentHook' $agentFile 'code-reviewer.md without hooks' '(?m)^hooks:\n(?:[ ]+.*\n)+' ''

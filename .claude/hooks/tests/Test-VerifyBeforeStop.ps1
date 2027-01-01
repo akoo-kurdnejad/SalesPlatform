@@ -102,6 +102,7 @@ exit %FAKE_TEST_EXIT%
 
 $compileError = 'D:\src\A.cs(3,5): error CS0103: The name ''x'' does not exist in the current context [D:\src\A.csproj]'
 $lockError = 'C:\sdk\Microsoft.Common.CurrentVersion.targets(5,5): error MSB3027: Could not copy "A.dll" to "bin\A.dll". Exceeded retry count of 10. Failed. [D:\src\A.csproj]'
+$outputLockError = 'CSC : error CS2012: Cannot open ''D:\src\obj\Debug\net10.0\A.dll'' for writing -- The process cannot access the file ''D:\src\obj\Debug\net10.0\A.dll'' because it is being used by another process. [D:\src\A.csproj]'
 $manyErrors = 1..200 | ForEach-Object { "D:\src\A.cs($_,5): error CS0103: The name 'x$_' does not exist in the current context [D:\src\A.csproj]" }
 $redTest = '  Failed Ordering.X.Y [5 ms]', '  Error Message:', '   Assert.Equal() Failure: Values differ', '  Stack Trace:', '     at Ordering.X.Y() in D:\src\XTests.cs:line 9'
 $persianTest = "Ordering.X.$persian"
@@ -131,6 +132,7 @@ $stopCases = @(
     @{ Name = 'cap'; Dirty = $true; Red = '3'; Active = $true; Build = 1; BuildOutput = , $compileError; Ends = 'VERIFY RED:'; Calls = , $buildCall }
     @{ Name = 'new-turn'; Dirty = $true; Red = '3'; Build = 1; BuildOutput = , $compileError; Ends = 'Block'; Calls = , $buildCall; RedAfter = '1' }
     @{ Name = 'locked'; Dirty = $true; Build = 1; BuildOutput = , $lockError; Ends = 'VERIFY SKIPPED:'; Calls = , $buildCall; DirtyAfter = $true }
+    @{ Name = 'locked-output'; Dirty = $true; Build = 1; BuildOutput = , $outputLockError; Ends = 'VERIFY SKIPPED:'; Calls = , $buildCall; DirtyAfter = $true }
     @{ Name = 'mixed'; Dirty = $true; Build = 1; BuildOutput = $lockError, $compileError; Ends = 'Block'; Calls = , $buildCall; RedAfter = '1'; MessageHas = , 'CS0103' }
     @{ Name = 'stderr'; Dirty = $true; Environment = @{ FAKE_STDERR = 'some text on stderr' }; Ends = 'Silent'; Calls = $buildCall, $testCall }
     @{ Name = 'timeout'; Dirty = $true; Arguments = '-TimeoutSeconds 2'; Environment = @{ FAKE_PAUSE = "$pause" }; Ends = 'VERIFY SKIPPED:'; Calls = , $buildCall; DirtyAfter = $true

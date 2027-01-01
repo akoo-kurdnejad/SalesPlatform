@@ -119,9 +119,9 @@ no .dirty and .red               -> delete .red, warn RED
 own exception                    -> warn SKIPPED, exit 0
 ```
 
-**تشخیص:** خطاهای Build با `error ([A-Z]+[0-9]+)`. خطای محیط فقط وقتی است که **همه** کدها از `MSB3021`، `MSB3027` و `NU1301` باشند، یا `dotnet` پیدا نشود، یا زمان تمام شود. تست‌های شکست‌خورده با خط `Failed <name> [<duration>]` و پیام زیر آن. اگر هیچ الگویی نخورد، 30 خط آخر خروجی.
+**تشخیص:** خطاهای Build با `error ([A-Z]+[0-9]+)`. خطای محیط فقط وقتی است که **همه** کدها از `MSB3021`، `MSB3027`، `CS2012` و `NU1301` باشند، یا `dotnet` پیدا نشود، یا زمان تمام شود. تست‌های شکست‌خورده با خط `Failed <name> [<duration>]` و پیام زیر آن. اگر هیچ الگویی نخورد، 30 خط آخر خروجی.
 
-- [ ] **1. تست‌ها را اضافه کن.** یک `dotnet.cmd` جعلی در ابتدای `PATH` فرزند بگذار که آرگومان‌ها را در `calls.log` ثبت کند و خروجی و exit code را از متغیر محیطی بگیرد.
+- [x] **1. تست‌ها را اضافه کن.** یک `dotnet.cmd` جعلی در ابتدای `PATH` فرزند بگذار که آرگومان‌ها را در `calls.log` ثبت کند و خروجی و exit code را از متغیر محیطی بگیرد.
 
   | مورد | شروع | `dotnet` جعلی | انتظار |
   |---|---|---|---|
@@ -136,6 +136,7 @@ own exception                    -> warn SKIPPED, exit 0
   | cap | dirty، red=3، active | قرمز | `VERIFY RED:`، exit 0 |
   | new-turn | dirty، red=3، `stop_hook_active` = false | قرمز | Block، `.red` = 1 |
   | locked | dirty | فقط `MSB3027` | `VERIFY SKIPPED:`، `.dirty` مانده |
+  | locked-output | dirty | فقط `CS2012` (فایل خروجی در دست پردازش دیگر) | `VERIFY SKIPPED:`، `.dirty` مانده |
   | mixed | dirty | `MSB3027` و `CS0103` | Block |
   | stderr | dirty | متن در stderr، ولی 0 و 0 | بی‌صدا |
   | timeout | dirty، `-TimeoutSeconds 2` | Build با 30 ثانیه مکث | `VERIFY SKIPPED:` در کمتر از 10 ثانیه؛ پردازش جعلی بسته شده |
@@ -144,34 +145,34 @@ own exception                    -> warn SKIPPED, exit 0
   | persian | dirty | تست با نام فارسی در قرمز پس از سقف | JSON معتبر UTF-8 با همان نام |
   | bad-input | JSON خراب | - | exit 0، `VERIFY SKIPPED:` |
 
-- [ ] **2.** اجرا کن؛ موردهای تازه Fail شوند.
-- [ ] **3. پیاده کن.** تصمیم‌های لازم:
+- [x] **2.** اجرا کن؛ موردهای تازه Fail شوند.
+- [x] **3. پیاده کن.** تصمیم‌های لازم:
   - `dotnet` را با `cmd.exe /d /s /c "... > <log> 2>&1"` و `UseShellExecute = $true` (پنجره مخفی) اجرا کن. خروجی به فایل می‌رود و پردازش‌های ماندگار نباید Pipe hook را به ارث ببرند. از `2>&1` خود PowerShell استفاده نکن.
   - پیش از اجرا `DOTNET_CLI_UI_LANGUAGE=en` و `DOTNET_NOLOGO=1` را در محیط بگذار، چون تشخیص به متن انگلیسی وابسته است.
   - فیلتر تست `&` دارد: در خط فرمان `cmd.exe` حتماً داخل کوتیشن بماند، وگرنه `cmd` آن را جداکننده دستور می‌گیرد. مورد `green` آرگومان‌های رسیده به `dotnet` را دقیقاً با Spec مقایسه می‌کند.
   - 150 ثانیه مهلت **مشترک** Build و تست است. در پایان مهلت: `taskkill /T /F /PID`.
   - `[Console]::OutputEncoding` را UTF-8 بدون BOM کن.
   - فایل‌های بیش از 7 روز در پوشه وضعیت را پاک کن.
-- [ ] **4.** همه تست‌ها سبز شوند.
-- [ ] **5.** توقف برای Review. پیام پیشنهادی: `chore: verify build and fast tests before a turn ends (Stop hook)`
+- [x] **4.** همه تست‌ها سبز شوند.
+- [x] **5.** توقف برای Review. پیام پیشنهادی: `chore: verify build and fast tests before a turn ends (Stop hook)`
 
 ---
 
 ### Task 4: سیم‌کشی و مستندات
 
-- [ ] **1. اول تست سیم‌کشی.** در `Test-GuardWiring.ps1`:
+- [x] **1. اول تست سیم‌کشی.** در `Test-GuardWiring.ps1`:
   - در self-test «settings.json without PreToolUse»، جایگزین `"PostToolUse"` را به `"Disabled"` تغییر بده. وگرنه JSON دو کلید هم‌نام پیدا می‌کند.
   - تابع `Test-StopGate([string] $Path)` با همان قرارداد (متن مشکل، یا هیچ):
     - یک hook بدون شرط روی `Stop` که `verify-before-stop.ps1` را اجرا کند؛
     - برای هر یک از `Edit` و `Write` یک hook روی `PostToolUse` که `mark-code-change.ps1` را اجرا کند؛
     - هیچ‌کدام `if`، `async` یا `asyncRewake` نداشته باشند.
   - self-test برای: نبود `Stop`؛ نبود `Edit` در matcher؛ نام script اشتباه؛ `async: true`.
-- [ ] **2.** اجرا کن؛ `Test-StopGate` روی تنظیمات فعلی Fail شود.
-- [ ] **3.** در `.claude/settings.json`، با الگوی `args` موجود، اضافه کن:
+- [x] **2.** اجرا کن؛ `Test-StopGate` روی تنظیمات فعلی Fail شود.
+- [x] **3.** در `.claude/settings.json`، با الگوی `args` موجود، اضافه کن:
   - `PostToolUse` با matcher برابر `Edit|Write`، `timeout` 15
   - `Stop` بدون matcher، `timeout` 180
-- [ ] **4.** هر پنج script تست در `.claude/hooks/tests/` سبز شوند.
-- [ ] **5. `CLAUDE.md`:** یک ردیف در جدول Guards، دستور تست تازه، و یک خط زیر جدول: gate می‌تواند با هشدار قرمز تمام شود، تغییر کد فقط از راه shell را نمی‌بیند، و CI حرف آخر را می‌زند.
+- [x] **4.** هر پنج script تست در `.claude/hooks/tests/` سبز شوند.
+- [x] **5. `CLAUDE.md`:** یک ردیف در جدول Guards، دستور تست تازه، و یک خط زیر جدول: gate می‌تواند با هشدار قرمز تمام شود، تغییر کد فقط از راه shell را نمی‌بیند، و CI حرف آخر را می‌زند.
 - [ ] **6.** توقف برای Review. پیام پیشنهادی: `chore: wire the stop gate and document it`
 
 ---
