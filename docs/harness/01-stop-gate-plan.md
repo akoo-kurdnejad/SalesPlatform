@@ -3,7 +3,7 @@
 > **برای مجری:** Taskها را به ترتیب و با TDD اجرا کن. بعد از هر Task توقف کن و منتظر Review مالک بمان. اگر واقعیتی با این پلن نخواند، حدس نزن؛ گزارش بده و بپرس.
 
 - **هدف:** وقتی agent کد را تغییر داده، نوبت یا سبز تمام می‌شود یا مالک صریح می‌بیند که قرمز است.
-- **معماری:** یک hook روی `PostToolUse` تغییر کد را علامت می‌زند؛ یک hook روی `Stop` فقط در صورت وجود علامت، Build و تست‌های بدون Docker را اجرا می‌کند. وضعیت در پوشه Temp است، نه در ریپو.
+- **معماری:** یک hook روی `PostToolUse` تغییر کد با `Edit` و `Write` را علامت می‌زند؛ یک hook روی `Stop` فقط در صورت وجود علامت، Build و تست‌های سریع بدون Docker را اجرا می‌کند. وضعیت در پوشه Temp است، نه در ریپو.
 - **ابزار:** Windows PowerShell 5.1، .NET 10 SDK، hookهای Claude Code
 - **Spec:** `docs/harness/01-stop-gate-design.md` (اول آن را بخوان)
 
@@ -49,19 +49,19 @@
 
 **خروجی:** بخش «یافته‌ها» در انتهای همین فایل. Taskهای بعد به آن تکیه می‌کنند.
 
-- [ ] **1.** یک hook موقت در `.claude/settings.local.json` (در git نیست) بگذار که JSON ورودی `PostToolUse` و `Stop` را در Temp ذخیره کند. تنظیمات فعلی آن فایل را نگه دار.
-- [ ] **2.** ورودی واقعی این چهار حالت را بگیر: ویرایش با `Edit`؛ ویرایش با `Edit` داخل subagent؛ ساخت فایل با ابزار Bash؛ ساخت فایل با ابزار PowerShell.
-- [ ] **3.** ثبت کن:
+- [x] **1.** یک hook موقت در `.claude/settings.local.json` (در git نیست) بگذار که JSON ورودی `PostToolUse` و `Stop` را در Temp ذخیره کند. تنظیمات فعلی آن فایل را نگه دار.
+- [x] **2.** ورودی واقعی این چهار حالت را بگیر: ویرایش با `Edit`؛ ویرایش با `Edit` داخل subagent؛ ساخت فایل با ابزار Bash؛ ساخت فایل با ابزار PowerShell.
+- [x] **3.** ثبت کن (شکل `bashEditDiff` فقط از مستندات؛ با تصمیم مالک درباره shell دیگر لازم نیست):
   - آیا `session_id` در subagent همان است؟
   - شکل دقیق `tool_response.bashEditDiff` (رشته یا object در `changedFiles`، `createdFiles`، `deletedFiles`) چیست؟
   - آیا PowerShell هم این فیلد را می‌دهد؟
-- [ ] **4.** در `Stop` موقت، `{"systemMessage":"TEST"}` با exit 0 چاپ کن. از مالک بپرس آیا آن را می‌بیند.
-- [ ] **5.** زمان گرم این دو دستور را سه بار بگیر و میانه را ثبت کن:
+- [x] **4.** در `Stop` موقت، `{"systemMessage":"TEST"}` با exit 0 چاپ کن. از مالک بپرس آیا آن را می‌بیند.
+- [x] **5.** زمان گرم این دو دستور را سه بار بگیر و میانه را ثبت کن:
   ```powershell
   dotnet build SalesPlatform.slnx --nologo -v q
   dotnet test  SalesPlatform.slnx --no-build --nologo --filter "FullyQualifiedName!~Ordering.IntegrationTests"
   ```
-- [ ] **6.** hook موقت و فایل‌های ذخیره‌شده را پاک کن.
+- [x] **6.** hook موقت و فایل‌های ذخیره‌شده را پاک کن.
 
 **توقف و تصمیم مالک، اگر:** جمع زمان‌ها از 30 ثانیه بیشتر است، `session_id` در subagent فرق دارد، یا `systemMessage` دیده نمی‌شود.
 
@@ -82,15 +82,16 @@
   | json دیگر | `Edit`، `<root>\.claude\settings.json` | خیر |
   | بیرون از ریپو | `Edit`، `C:\other\A.cs` | خیر |
   | پوشه هم‌پیشوند | `Edit`، `<root>-copy\A.cs` | خیر |
-  | shell با تغییر `.cs` | ورودی واقعی Task 1 | بله |
-  | shell بدون تغییر | `Bash`، بدون `bashEditDiff` | خیر |
+  | subagent | `Edit`، `.cs`، با `agent_id` | بله، با همان `session_id` |
+  | حروف درایو | `Edit`، `<root>` با حرف درایو کوچک | بله |
+  | shell | `Bash`، بدون `file_path` | خیر، exit 0 |
   | `session_id` = `..\x` | `Edit`، `.cs` | خیر، و هیچ فایلی بیرون از پوشه نیست |
   | JSON خراب، ورودی خالی | - | خیر، exit 0 |
 
 - [ ] **2.** اجرا کن و ببین Fail می‌شود، چون script وجود ندارد:
   `powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-VerifyBeforeStop.ps1`
 - [ ] **3. پیاده کن.** ریشه ریپو از `$PSScriptRoot\..\..`. مقایسه مسیر بدون حساسیت به حروف و با `\` پایانی. stdin را مثل `block-dangerous.ps1` با UTF-8 بخوان.
-- [ ] **4.** تست‌ها سبز شوند. زمان یک اجرای hook را هم ثبت کن، چون بعد از هر دستور shell اجرا می‌شود؛ اگر از 500 میلی‌ثانیه بیشتر است، گزارش بده.
+- [ ] **4.** تست‌ها سبز شوند. زمان یک اجرای hook را هم ثبت کن، چون بعد از هر ویرایش اجرا می‌شود؛ اگر از 500 میلی‌ثانیه بیشتر است، گزارش بده.
 - [ ] **5.** توقف برای Review. پیام پیشنهادی: `chore: mark sessions that changed code (PostToolUse hook)`
 
 ---
@@ -147,6 +148,7 @@ own exception                    -> warn SKIPPED, exit 0
 - [ ] **3. پیاده کن.** تصمیم‌های لازم:
   - `dotnet` را با `cmd.exe /d /s /c "... > <log> 2>&1"` و `UseShellExecute = $true` (پنجره مخفی) اجرا کن. خروجی به فایل می‌رود و پردازش‌های ماندگار نباید Pipe hook را به ارث ببرند. از `2>&1` خود PowerShell استفاده نکن.
   - پیش از اجرا `DOTNET_CLI_UI_LANGUAGE=en` و `DOTNET_NOLOGO=1` را در محیط بگذار، چون تشخیص به متن انگلیسی وابسته است.
+  - فیلتر تست `&` دارد: در خط فرمان `cmd.exe` حتماً داخل کوتیشن بماند، وگرنه `cmd` آن را جداکننده دستور می‌گیرد. مورد `green` آرگومان‌های رسیده به `dotnet` را دقیقاً با Spec مقایسه می‌کند.
   - 150 ثانیه مهلت **مشترک** Build و تست است. در پایان مهلت: `taskkill /T /F /PID`.
   - `[Console]::OutputEncoding` را UTF-8 بدون BOM کن.
   - فایل‌های بیش از 7 روز در پوشه وضعیت را پاک کن.
@@ -161,15 +163,15 @@ own exception                    -> warn SKIPPED, exit 0
   - در self-test «settings.json without PreToolUse»، جایگزین `"PostToolUse"` را به `"Disabled"` تغییر بده. وگرنه JSON دو کلید هم‌نام پیدا می‌کند.
   - تابع `Test-StopGate([string] $Path)` با همان قرارداد (متن مشکل، یا هیچ):
     - یک hook بدون شرط روی `Stop` که `verify-before-stop.ps1` را اجرا کند؛
-    - برای هر یک از `Edit`، `Write`، `Bash` و `PowerShell` یک hook روی `PostToolUse` که `mark-code-change.ps1` را اجرا کند؛
+    - برای هر یک از `Edit` و `Write` یک hook روی `PostToolUse` که `mark-code-change.ps1` را اجرا کند؛
     - هیچ‌کدام `if`، `async` یا `asyncRewake` نداشته باشند.
   - self-test برای: نبود `Stop`؛ نبود `Edit` در matcher؛ نام script اشتباه؛ `async: true`.
 - [ ] **2.** اجرا کن؛ `Test-StopGate` روی تنظیمات فعلی Fail شود.
 - [ ] **3.** در `.claude/settings.json`، با الگوی `args` موجود، اضافه کن:
-  - `PostToolUse` با matcher برابر `Edit|Write|Bash|PowerShell`، `timeout` 15
+  - `PostToolUse` با matcher برابر `Edit|Write`، `timeout` 15
   - `Stop` بدون matcher، `timeout` 180
 - [ ] **4.** هر پنج script تست در `.claude/hooks/tests/` سبز شوند.
-- [ ] **5. `CLAUDE.md`:** یک ردیف در جدول Guards، دستور تست تازه، و یک خط زیر جدول: gate می‌تواند با هشدار قرمز تمام شود و CI حرف آخر را می‌زند. اگر Task 1 نشان داد ویرایش با PowerShell دیده نمی‌شود، همان‌جا بنویس.
+- [ ] **5. `CLAUDE.md`:** یک ردیف در جدول Guards، دستور تست تازه، و یک خط زیر جدول: gate می‌تواند با هشدار قرمز تمام شود، تغییر کد فقط از راه shell را نمی‌بیند، و CI حرف آخر را می‌زند.
 - [ ] **6.** توقف برای Review. پیام پیشنهادی: `chore: wire the stop gate and document it`
 
 ---
@@ -189,4 +191,75 @@ own exception                    -> warn SKIPPED, exit 0
 - [ ] **9.** `git status` فقط فایل‌های «نقشه فایل‌ها» و `docs/harness/` را نشان دهد. سپس Review با agent `code-reviewer`، اگر مالک خواست.
 
 ## یافته‌ها
-(در Task 1 و Task 5 پر می‌شود)
+### Task 1 (2027-01-01، Claude Code نسخه 2.1.358، Windows 11)
+
+**نتیجه:** هر سه تصمیم گرفته شد و Spec و Taskهای 2 تا 4 با آن‌ها هماهنگ شده‌اند. Task 2 می‌تواند شروع شود.
+
+#### ورودی `PostToolUse`
+
+| حالت | hook اجرا شد؟ | `session_id` | مسیر فایل |
+|---|---|---|---|
+| `Edit` و `Write` در session اصلی | بله | session اصلی | `tool_input.file_path` و `tool_response.filePath`، مطلق با `\` |
+| `Edit` در subagent | بله | **همان** session اصلی، به‌علاوه `agent_id` و `agent_type` | همان |
+| `Bash` در subagent | بله | **همان** session اصلی، به‌علاوه `agent_id` و `agent_type` | ندارد |
+| `Bash`: ساخت فایل تازه و تغییر `.csproj` موجود در git | بله | session اصلی | **ندارد** |
+| `PowerShell`: ساخت فایل | بله | session اصلی | **ندارد** |
+
+- تغییر `settings.local.json` بدون شروع session تازه اعمال شد.
+- حرف درایو در `cwd` یکسان نیست (`d:\` در یک session و `D:\` در دیگری). مقایسه مسیر باید بدون حساسیت به حروف باشد، همان‌طور که Task 2 می‌گوید.
+
+#### `tool_response.bashEditDiff`
+- **مشاهده:** در هیچ ورودی `Bash` یا `PowerShell` نبود (modeهای `default` و `acceptEdits`). فقط `stdout`، `stderr`، `interrupted`، `isImage` و در Bash گاهی `noOutputExpected` آمد. پس فرض Spec که نسخه 2.1.269 کافی است درست نیست.
+- **طبق مستندات** ([hooks](https://code.claude.com/docs/en/hooks)، [settings-reference](https://code.claude.com/docs/en/settings-reference)): بدون تنظیم، ضبط فقط در modeهای auto و `bypassPermissions` انجام می‌شود، آن هم وقتی Claude Code ویرایش از راه Bash را توصیه کرده باشد. `bashEditDiffEnabled: true` آن را در همه modeها روشن می‌کند، ولی فقط از تنظیمات User، managed یا `--settings`. مقدار `true` در `.claude/settings.json` پروژه نادیده گرفته می‌شود.
+- **شکل مستند، اندازه‌گیری‌نشده:** object با `changedFiles` (مسیرهای مطلق، حداکثر 200)، `createdFiles` و `deletedFiles` (زیرمجموعه آن؛ از نسخه 2.1.335). فایل‌های ignore‌شده در git نمی‌آیند. مستندات آن را best effort و public beta می‌نامد و می‌گوید برای اعمال سیاست به کار نرود.
+- **نامعلوم:** پشتیبانی ابزار PowerShell. مستندات فقط از Bash نام می‌برد.
+- تلاش برای ثبت شکل واقعی با یک session جدا و `--settings` ناتمام ماند: آن session اجازه نوشتن نگرفت و مجوزش بازتر نشد.
+
+#### ورودی `Stop` (از session جدا)
+`stop_hook_active` (`false`)، `last_assistant_message`، `background_tasks`، `session_crons` و فیلدهای مشترک مانند `session_id`، `cwd` و `permission_mode`.
+
+#### `systemMessage`
+مالک در پایان نوبت پیام `Stop says: TEST` را دید. روش هشدار همین می‌ماند.
+
+#### زمان‌ها (ثانیه؛ همه اجراها exit 0)
+
+| سری | Build | تست | جمع |
+|---|---|---|---|
+| اولین اجرا، سرد | 51.4 | 32.9 | 84.4 |
+| گرم، سری 1 | 5.7 / 4.1 / 2.3 | 49.5 / 41.8 / 11.2 | 55.2 / 45.9 / 13.5 |
+| **میانه سری 1** | **4.1** | **41.8** | **45.9** |
+| گرم، سری 2 | 3.1 / 1.9 / 2.9 | 10.1 / 49.1 / 15.0 | 13.2 / 51.0 / 17.9 |
+| میانه سری 2 | 2.9 | 15.0 | 17.9 |
+| با کامپایل دوباره `Ordering.Domain` | 2.9 / 2.6 / 2.5 | 16.3 / 15.2 / 15.7 | 19.3 / 17.9 / 18.2 |
+
+- میانه سری 1 از سقف 30 ثانیه بیشتر است. سری 2 برای سنجش نوسان گرفته شد و جای آن را نمی‌گیرد.
+- Build پایدار است. زمان تست نوسان دارد: در 3 اجرا از 9 اجرای گرم 42 تا 50 ثانیه و در بقیه 10 تا 16 ثانیه. علت در بخش بعد آمده است.
+- همه اجراها زیر مهلت 150 ثانیه بودند.
+
+##### علت نوسان
+8 اجرای درخواستی با `--logger trx`، پشت‌سرهم (ثانیه): 10.5 / 10.0 / **14.6** / 10.0 / 9.7 / 9.7 / 10.0 / 9.6. میانه 10.0. حالت 42 تا 50 ثانیه‌ای در این 8 اجرا رخ نداد، پس اندازه‌گیری‌های بیشتری انجام شد.
+
+**قطعی (زمان هر تست دیده شد):** نوسان از دو تست کلاس `ExportTests` در `Ordering.WebApi.Tests` می‌آید. در اجراهای کند کامل، بقیه پروژه‌ها کند نشدند.
+
+| تست | سریع | کند | اجرای کامل (18) | فقط پروژه WebApi (11) | سه پردازش موازی (6) |
+|---|---|---|---|---|---|
+| `Unreachable_collector_does_not_break_or_slow_down_requests` | حدود 0.3 | 6.3 تا 8.7 | 3 بار کند | 5 بار کند | 4 بار کند |
+| `With_an_endpoint_spans_are_sent_to_it` | حدود 0.1 | 34 | 1 بار کند | 0 | 3 بار کند |
+
+- تست اول اجرای کامل را به حدود 15 ثانیه می‌رساند. تست دوم آن را به 41.3 ثانیه رساند.
+- بدون این دو مکث، مرحله تست حدود 10 ثانیه است. در این حالت دو پروژه Architecture کندترین‌اند (5 تا 6 ثانیه).
+- در 15 اجرای کاملی که CPU آنتی‌ویروس Defender ثبت شد، مصرف آن در اجرای سریع و کند تقریباً یکسان بود (3.3 تا 4.3 ثانیه).
+
+**استنباط قوی، نه مشاهده:** سه اجرای 42 تا 50 ثانیه‌ای سری‌های 1 و 2 هم از تست دوم بودند. زمان هر تست در آن‌ها ثبت نشده بود، ولی 10 + 34 (و گاهی + 8) با آن‌ها می‌خواند.
+
+**فرض، بررسی‌نشده:** مکث هنگام بسته شدن host تست رخ می‌دهد، وقتی exporterهای OTLP (trace، metric و Serilog) برای ارسال آخرین داده‌ها تا timeout یا retry صبر می‌کنند. در تست دوم، collector جعلی اتصال را می‌پذیرد ولی هرگز جواب نمی‌دهد. اینکه چرا فقط گاهی رخ می‌دهد معلوم نیست. اگر فرض درست باشد، خاموش شدن خود WebApi هم با collector از کار افتاده ممکن است کند شود.
+
+**یافته جانبی:** `ObservabilityTests.Request_duration_metric_marks_server_errors_with_error_type_and_client_errors_without` در هر 6 اجرای سه‌پردازشی موازی شکست خورد و در همه اجراهای پشت‌سرهم سبز بود. در 4 پیام خطایی که خوانده شد، نقطه metric پاسخ 400 (سه بار) یا 500 (یک بار) هنگام بررسی نبود. علت بررسی نشده است. برای gate یعنی زیر بار سنگین، مثلاً دو session هم‌زمان، احتمال قرمز کاذب هست.
+
+#### تصمیم‌ها
+1. **تغییر از راه shell (تصمیم مالک، 2027-01-01):** نسخه اول آن را پوشش نمی‌دهد. دلیل: `bashEditDiff` در beta است و به تنظیم User هر دستگاه وابسته. در Spec و Taskهای 2 و 4 اعمال شد.
+2. **`systemMessage` (تصمیم مالک، 2027-01-01):** روش هشدار می‌ماند.
+3. **محدوده تست‌های gate (تصمیم مالک، 2027-01-01): گزینه الف.** اصلاح خود تست‌ها در Backlog است (`docs/plans/phase-1.md`).
+   - الف) فقط `ExportTests` از دستور gate کنار برود و در CI بماند. **پیشنهاد**، چون منبع نوسان حذف می‌شود و بقیه تست‌های WebApi در gate می‌مانند. خطر قرمز کاذب تست metric زیر بار باقی است.
+   - ب) طبق معیار 7 در Spec، gate به Domain، Application و Architecture محدود شود. هر دو مشکل حذف می‌شوند، ولی gate خطاهای API را نمی‌بیند.
+   - ج) اول خود تست‌ها اصلاح شوند؛ کاری جدا از این پلن.
