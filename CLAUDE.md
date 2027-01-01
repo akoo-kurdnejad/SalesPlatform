@@ -3,6 +3,8 @@
 Long-term learning project: an e-commerce platform built with DDD, Clean Architecture, CQRS and microservices on .NET 10.
 For the next step read [docs/CHECKPOINT.md](docs/CHECKPOINT.md); for the state of the work (branch, commits, merges) look at `git status` and `git log`. The goal and the phases are in [docs/ROADMAP.md](docs/ROADMAP.md).
 The reasoning behind settled decisions is in [docs/adr/](docs/adr/README.md): read an ADR only when the work touches its decision, and do not re-litigate settled design choices. A new architectural decision gets a new ADR (copy `docs/adr/0000-template.md`, written in Persian) before it is implemented; a changed decision supersedes the old ADR instead of editing it. If the core decision stands and only an implementation detail changes, append a dated `## Amendment N` section instead (rules in `docs/adr/README.md`; example: ADR-0011).
+Accepted ADRs and this repository's rules take precedence over global (user-level) rules; the complexity of microservices is intentional (ADR-0002).
+Project knowledge goes into `.claude/rules/`, an ADR or CHECKPOINT; auto memory is only for personal or machine-specific notes.
 
 **Check the docs, not memory:** for .NET 10, ASP.NET Core 10 and EF Core 10 APIs and behaviour, look them up with the `microsoft-learn` MCP server (`.mcp.json`) before relying on memory.
 

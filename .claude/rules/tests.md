@@ -25,6 +25,9 @@ Container registration test for new handlers: `application.md`.
   - release it only when `LockWaits` sees the others waiting on a lock in `pg_stat_activity`.
 - Inject interceptors and log capture through `OrderingApiFactory.WithTestHooks(...)`: same container and database, a new host. Simulate storage failures with `FailingSaveChangesInterceptor`.
 
+## Mutation checks
+- After breaking code temporarily to prove a test, restore the file by rewriting its content (`cat f.bak > f`), so its mtime is new. Run that command in Bash only, never in PowerShell: `>` in Windows PowerShell rewrites the file as UTF-16. `mv` from a backup keeps the old mtime, and MSBuild then keeps the broken DLL. Avoid `git restore`: it also discards uncommitted work in that file.
+
 ## Test host
 - **WebApplicationFactory + Autofac:** with minimal hosting `ConfigureTestContainer` is never applied, and `IServiceCollection` overrides lose to Autofac modules. Override `CreateHost(IHostBuilder)` and call `builder.ConfigureContainer<ContainerBuilder>(...)` there.
 
