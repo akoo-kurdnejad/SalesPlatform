@@ -71,7 +71,7 @@
 
 **تولید می‌کند:** `mark-code-change.ps1`؛ JSON از stdin می‌خواند، `<session_id>.dirty` می‌سازد، همیشه exit 0 و بدون خروجی.
 
-- [ ] **1. تست‌ها را بنویس** در `Test-VerifyBeforeStop.ps1`. الگوی `Invoke-Hook`، جدول نتیجه و exit code را از `Test-BlockDangerous.ps1` بگیر. برای پردازش فرزند، `TEMP` و `TMP` را به پوشه‌ای موقت با نام دارای فاصله (`verify tests <guid>`) ببر.
+- [x] **1. تست‌ها را بنویس** در `Test-VerifyBeforeStop.ps1`. الگوی `Invoke-Hook`، جدول نتیجه و exit code را از `Test-BlockDangerous.ps1` بگیر. برای پردازش فرزند، `TEMP` و `TMP` را به پوشه‌ای موقت با نام دارای فاصله (`verify tests <guid>`) ببر.
 
   | مورد | ورودی | `.dirty` ساخته شود؟ |
   |---|---|---|
@@ -88,11 +88,11 @@
   | `session_id` = `..\x` | `Edit`، `.cs` | خیر، و هیچ فایلی بیرون از پوشه نیست |
   | JSON خراب، ورودی خالی | - | خیر، exit 0 |
 
-- [ ] **2.** اجرا کن و ببین Fail می‌شود، چون script وجود ندارد:
+- [x] **2.** اجرا کن و ببین Fail می‌شود، چون script وجود ندارد:
   `powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/tests/Test-VerifyBeforeStop.ps1`
-- [ ] **3. پیاده کن.** ریشه ریپو از `$PSScriptRoot\..\..`. مقایسه مسیر بدون حساسیت به حروف و با `\` پایانی. stdin را مثل `block-dangerous.ps1` با UTF-8 بخوان.
-- [ ] **4.** تست‌ها سبز شوند. زمان یک اجرای hook را هم ثبت کن، چون بعد از هر ویرایش اجرا می‌شود؛ اگر از 500 میلی‌ثانیه بیشتر است، گزارش بده.
-- [ ] **5.** توقف برای Review. پیام پیشنهادی: `chore: mark sessions that changed code (PostToolUse hook)`
+- [x] **3. پیاده کن.** ریشه ریپو از `$PSScriptRoot\..\..`. مقایسه مسیر بدون حساسیت به حروف و با `\` پایانی. stdin را مثل `block-dangerous.ps1` با UTF-8 بخوان.
+- [x] **4.** تست‌ها سبز شوند. زمان یک اجرای hook را هم ثبت کن، چون بعد از هر ویرایش اجرا می‌شود؛ اگر از 500 میلی‌ثانیه بیشتر است، گزارش بده.
+- [x] **5.** توقف برای Review. پیام پیشنهادی: `chore: mark sessions that changed code (PostToolUse hook)`
 
 ---
 
@@ -263,3 +263,6 @@ own exception                    -> warn SKIPPED, exit 0
    - الف) فقط `ExportTests` از دستور gate کنار برود و در CI بماند. **پیشنهاد**، چون منبع نوسان حذف می‌شود و بقیه تست‌های WebApi در gate می‌مانند. خطر قرمز کاذب تست metric زیر بار باقی است.
    - ب) طبق معیار 7 در Spec، gate به Domain، Application و Architecture محدود شود. هر دو مشکل حذف می‌شوند، ولی gate خطاهای API را نمی‌بیند.
    - ج) اول خود تست‌ها اصلاح شوند؛ کاری جدا از این پلن.
+
+### Task 2 (2027-01-01)
+- **زمان یک اجرای `mark-code-change.ps1`:** میانه 276 میلی‌ثانیه (11 اجرای پشت‌سرهم، 265 تا 290)، زیر سقف 500. حدود 172 میلی‌ثانیه آن فقط بالا آمدن `powershell.exe` است.
